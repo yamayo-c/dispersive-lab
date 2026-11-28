@@ -5,6 +5,8 @@ equation: i\,\partial_t u + \Delta u + |u|^2 u = 0, \qquad x \in \mathbb{R}^3,\q
 published: 2026-11-24
 equations: [nls]
 tags: [blowup]
+level: 3
+requires: [nls-soliton]
 verification:
   - kind: conservation
     description: 地図の全 756 点で、判定した時刻までの質量の相対的なずれが 1e-8 未満（実測 8.4e-14 以下）。散乱する点 p = 1.5, γ = 0 で t = 2 までの質量のずれが 1e-10 未満、エネルギーのずれが 1e-6 未満（テスト）。

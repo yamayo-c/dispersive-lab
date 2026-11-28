@@ -7,12 +7,15 @@
  * - sim.ts があれば、その default export が SimDefinition として使え、既定値で setup できる
  * - verify.test.ts に [保存量]・[収束]・[厳密解] のどれかの付いたテストがある
  * - index.mdx の verification に書いた種類ごとに、対応する付箋のテストがある
+ * - 道筋（level・requires。src/site/pathway.ts）: 前提は実在するページで、前提の段階は自分以下、循環しない
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
-import { arxivUrl, formatDate, newestFirst, phenomenonSchema } from "../src/lib/frontmatter";
+import { arxivUrl, formatDate, newestFirst } from "../src/lib/frontmatter";
+import { pageSchema as phenomenonSchema } from "../src/site/pageSchema";
+import { pathwayErrors } from "../src/site/pathway";
 import { defaultParams, totalSteps, type SimDefinition } from "../src/lib/simulation";
 
 const ROOT = join(import.meta.dirname, "..", "src", "content", "phenomena");
@@ -35,8 +38,26 @@ describe("frontmatter のスキーマ", () => {
     equation: "e",
     published: "2026-11-23",
     equations: ["nls"],
+    level: 1,
     verification: [{ kind: "exact", description: "d" }],
   };
+
+  it("level は 0〜3 の整数で必須。requires は slug の並びで、省くと空", () => {
+    expect(phenomenonSchema.parse(base).requires).toEqual([]);
+    expect(phenomenonSchema.safeParse({ ...base, requires: ["nls-soliton", "gaussian-dispersion"] }).success).toBe(true);
+    for (const bad of [
+      { level: undefined },
+      { level: 4 },
+      { level: -1 },
+      { level: 1.5 },
+      { level: "1" },
+      { requires: ["NLS Soliton"] }, // 題名ではなく slug を書く
+      { requires: ["nls-soliton", "nls-soliton"] },
+      { requires: "nls-soliton" },
+    ]) {
+      expect(phenomenonSchema.safeParse({ ...base, ...bad }).success, JSON.stringify(bad)).toBe(false);
+    }
+  });
 
   it("equations と tags は src/lib/taxonomy.ts の語彙だけ", () => {
     expect(phenomenonSchema.parse(base).tags).toEqual([]);
@@ -96,6 +117,11 @@ describe("frontmatter のスキーマ", () => {
 describe("現象ページのフォルダ規約", () => {
   it("現象ページが 1 つ以上ある", () => {
     expect(slugs.length).toBeGreaterThan(0);
+  });
+
+  it("道筋: 前提（requires）は実在するページで、前提の段階は自分以下で、循環しない", () => {
+    const nodes = slugs.map((id) => ({ id, data: phenomenonSchema.parse(readFrontmatter(join(ROOT, id))) }));
+    expect(pathwayErrors(nodes)).toEqual([]);
   });
 
   for (const slug of slugs) {

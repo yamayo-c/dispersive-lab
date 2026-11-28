@@ -1374,6 +1374,245 @@ h3 {
   color: var(--graphite);
 }
 
+.related-intro {
+  margin: -8px 0 16px;
+  font-family: var(--font-ui);
+  font-size: var(--step--1);
+  color: var(--graphite);
+}
+
+.related.next + .related {
+  margin-top: 40px;
+}
+
+/* ===== 道筋（src/site/pathway.ts）: 現象ページの帯と、トップの「どこから読むか」 ===== */
+
+/* 現象ページの題名の下: 段階・前提・この先 */
+.ph-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 24px;
+  margin: 16px 0 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--rule-strong);
+  font-family: var(--font-ui);
+  font-size: var(--step--1);
+  line-height: 1.7;
+}
+
+.ph-path-key {
+  margin-right: 0.8em;
+  color: var(--graphite);
+}
+
+.ph-path-next {
+  color: var(--graphite);
+}
+
+.ph-path-next:first-of-type {
+  margin-left: auto;
+}
+
+/* 狭い画面では、右に寄せると折り返した行の頭が空くので左から並べる */
+@media (max-width: 40rem) {
+  .ph-path-next:first-of-type {
+    margin-left: 0;
+  }
+}
+
+.ph-path-next:hover {
+  color: var(--ink);
+}
+
+/* トップの道筋の図。狭い画面では段階ごとの縦の並びで、線は引かない */
+.path-map {
+  position: relative;
+}
+
+.path-edges {
+  display: none;
+}
+
+.path-level {
+  margin: 32px 0 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule-strong);
+  font-family: var(--font-text);
+  font-weight: 600;
+  font-size: var(--step-1);
+  line-height: 1.6;
+}
+
+.path-col:first-child .path-level {
+  margin-top: 0;
+}
+
+.path-level-n {
+  display: block;
+  font-family: var(--font-ui);
+  font-weight: 400;
+  font-size: var(--step--1);
+  color: var(--graphite);
+}
+
+.path-row-label {
+  display: none;
+}
+
+.path-sub {
+  margin: 12px 0 8px;
+  font-family: var(--font-ui);
+  font-size: var(--step--2);
+  color: var(--graphite);
+}
+
+.path-cell ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.path-node {
+  position: relative;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 9px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--paper);
+  text-decoration: none;
+  transition: opacity 120ms, border-color 120ms;
+}
+
+.path-node img,
+.path-thumb {
+  display: block;
+  width: 96px;
+  height: 72px;
+  background: var(--stage);
+  border-radius: 2px;
+}
+
+.path-title {
+  display: block;
+  font-size: var(--step-0);
+  line-height: 1.55;
+}
+
+.path-pre {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-ui);
+  font-size: var(--step--2);
+  line-height: 1.6;
+  color: var(--graphite);
+}
+
+.path-node:hover,
+.path-node.is-active {
+  border-color: var(--ink);
+}
+
+.path-node.is-dim {
+  opacity: 0.3;
+}
+
+@media (min-width: 60rem) {
+  /* 列 = 段階、段 = 線形／非線形。.path-col は並びを保つための入れ物で、格子には加わらない */
+  .path-map {
+    display: grid;
+    grid-template-columns: repeat(var(--path-cols), minmax(0, 1fr));
+    column-gap: 72px;
+  }
+
+  .path-col {
+    display: contents;
+  }
+
+  .path-level {
+    grid-row: 1;
+    margin: 0 0 4px;
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .path-row-label {
+    display: block;
+    grid-column: 1 / -1;
+    margin: 8px 0 14px;
+    padding-top: 8px;
+    border-top: 1px solid var(--rule-strong);
+    font-family: var(--font-ui);
+    font-size: var(--step--2);
+    color: var(--graphite);
+  }
+
+  .path-row-label + .path-row-label {
+    margin-top: 32px;
+    border-top-color: var(--rule);
+  }
+
+  .path-sub {
+    display: none;
+  }
+
+  /* 線の内容は札の「前提:」と同じなので、線を引く画面では文を読み上げ用だけにする */
+  .path-pre {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .path-edges {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .path-edges path {
+    fill: none;
+    stroke: var(--graphite);
+    stroke-width: 1.25;
+    transition: opacity 120ms;
+  }
+
+  .path-edges marker path {
+    fill: var(--graphite);
+    stroke: none;
+  }
+
+  .path-edges path.is-dim {
+    opacity: 0.15;
+  }
+
+  /* 札は線より手前（線が札の下をくぐる） */
+  .path-cell {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .path-node,
+  .path-edges path {
+    transition: none;
+  }
+}
+
 /* ===== ベンチの機能（読み出し・履歴・ずれのグラフ・再生の操作） ===== */
 
 /* 読み出し（カーソルを当てた点の値）は、凡例の左の空きに出す */
