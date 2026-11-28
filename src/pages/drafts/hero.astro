@@ -1,0 +1,52 @@
+---
+import katex from "katex";
+import HeroSpread from "../../components/HeroSpread";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { CORE, KEEP_MIN, SLOPE_WINDOW, SPREAD_MAX, T_END } from "../../hero/sim";
+
+/**
+ * トップのヒーロー「広がる／まとまる」の案（/drafts/hero/）。今のトップ（nls-two-soliton の時空図）は変えず、
+ * ユーザーに見てもらってから置き換えるか決める。検索に載せない（noindex・サイトマップから外す）。
+ * 画面の文の主張は src/hero/verify.test.ts が確かめる。数値は src/hero/sim.ts の定数から出す。
+ */
+const equation = katex.renderToString(String.raw`i\,\partial_t u + \partial_x^2 u + 2|u|^2 u = 0,\qquad u(x,0) = A\,e^{-x^2/2}`, { displayMode: true });
+const repo = "https://github.com/yamayo-c/dispersive-lab/blob/main";
+const [t0, t1] = SLOPE_WINDOW;
+---
+
+<BaseLayout title="トップの図の案: 広がる／まとまる" noindex>
+  <section class="hero hero-spread" aria-labelledby="hero-title">
+    <figure class="hero-figure">
+      <HeroSpread client:load />
+    </figure>
+    <div class="hero-text">
+      <h1 id="hero-title"><span class="nb">非線形分散型方程式の</span><span class="nb">数値実験</span></h1>
+      <div class="hero-equation" set:html={equation} />
+    </div>
+  </section>
+
+  <div class="container">
+    <p class="notice draft-notice">
+      これはトップの図の案です（検索には載せていません）。今のトップは変えていません。
+    </p>
+    <div class="lede">
+      <p class="hero-note">
+        <span class="bar-key" aria-hidden="true"></span>
+        上の図は、集束型の立方非線形 Schrödinger 方程式に高さ <i class="mi">A</i> の Gauss 型の初期値を置き、このブラウザで計算した時空図です。横が位置
+        <i class="mi">x</i>、縦が時刻 <i class="mi">t</i>（下の 0 から上の {T_END}）、明るさが <span class="num">|<i class="mi">u</i>|</span>。
+        <i class="mi">A</i> を {SPREAD_MAX} 以下にすると波は広がり、高さ <span class="num">max|<i class="mi">u</i>|</span> は <i class="mi">t</i> = {t0} から {t1} で
+        <span class="num"><i class="mi">t</i><sup>−1/2</sup></span> とほぼ同じ割合で下がります。{KEEP_MIN} 以上にすると、山は高さを保ったまま残り、質量のほとんどが中心の近く（|<i
+          class="mi">x</i
+        >| &lt; {CORE}）にとどまります（<a href="/phenomena/nls-soliton/">ソリトン</a>）。
+        <a href={`${repo}/src/hero/verify.test.ts`}>検証のテスト</a>
+      </p>
+
+      <div class="intro prose">
+        <p>
+          非線形 Schrödinger 方程式や KdV 方程式などの分散型方程式で起きる現象を、計算して見せます。
+          各ページには、動かせるシミュレーションと解説、そしてその計算が数値の誤りでないことを確かめた検証の記録を載せています。
+        </p>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
