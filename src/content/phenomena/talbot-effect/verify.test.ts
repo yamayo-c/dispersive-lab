@@ -4,6 +4,7 @@ import { supDistance } from "../../../lib/norms";
 import { createSolver, defaultParams, totalSteps, type SimSetup } from "../../../lib/simulation";
 import { makeGrid, sampleField, type ComplexField } from "../../../solvers/grid";
 import sim, { STOP_TIMES, step, talbotRational } from "./sim";
+import presets from "./presets";
 
 /** ページと同じ設定で tEnd まで計算する */
 function run(setup: SimSetup) {
@@ -153,5 +154,30 @@ describe("Talbot 効果", () => {
     const setup = sim.setup(defaultParams(sim));
     expect(STOP_TIMES[defaultParams(sim).stop!]!.rational).toEqual({ p: 3, q: 8 });
     expect(totalSteps(setup)).toBe(768);
+  });
+});
+
+describe("やってみる", () => {
+  const stopOf = (label: string) => presets.find((p) => p.label === label)!.params.stop!;
+
+  it("[やってみる] 半周期で止める: t = π の解が、初めの段差を π ずらしたもの g(x − π) と 1e-10 以内で一致する", () => {
+    const i = stopOf("半周期で止める");
+    expect(STOP_TIMES[i]!.rational).toEqual({ p: 1, q: 2 });
+    const setup = sim.setup({ stop: i });
+    const shifted = sampleField(setup.grid, (x) => [step(x - Math.PI), 0]);
+    const err = supDistance(run(setup).u, shifted);
+    console.info(`talbot-effect 半周期で止める: ${STOP_TIMES[i]!.label}, 誤差 ${err.toExponential(2)}`);
+    expect(err).toBeLessThan(1e-10);
+  });
+
+  it("[やってみる] 無理数の時刻で止める: t = 2π/√2 では、格子点を倍にするたびに全変動が増え続ける（N = 512 → 4096 で 1.5 倍より大きい）", () => {
+    const i = stopOf("無理数の時刻で止める");
+    expect(STOP_TIMES[i]!.rational).toBeUndefined();
+    expect(STOP_TIMES[i]!.tau).toBe(Math.SQRT1_2);
+    const base = sim.setup({ stop: i });
+    const tvs = [512, 1024, 2048, 4096].map((n) => totalVariation(run(withN(base, n)).u));
+    console.info(`talbot-effect 無理数の時刻で止める: 全変動 ${tvs.map((v) => v.toFixed(3)).join(", ")}`);
+    for (let k = 1; k < tvs.length; k++) expect(tvs[k]!).toBeGreaterThan(tvs[k - 1]!);
+    expect(tvs[3]! / tvs[0]!).toBeGreaterThan(1.5);
   });
 });

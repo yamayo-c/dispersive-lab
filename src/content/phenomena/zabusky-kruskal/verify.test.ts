@@ -6,6 +6,7 @@ import { FFT } from "../../../solvers/fft";
 import { makeGrid } from "../../../solvers/grid";
 import { firstModeFraction, peakHeights, refine } from "./analysis";
 import sim, { breakingTime, DT, periodLength, timeAt } from "./sim";
+import presets from "./presets";
 
 /** Deng–Biondini–Trillo (2016) Table 1 の「ZK」の行: t = 3.6 T_B の山の、最小値からの高さ（ZK の単位 v = 6u） */
 const DBT_ZK_HEIGHTS = [3.019, 2.678, 2.34, 1.991, 1.61, 1.212, 0.805, 0.463];
@@ -174,5 +175,26 @@ describe("Zabusky–Kruskal (1965) の再現", () => {
         expect(p.heights.length, `${delta} ${JSON.stringify(opts)}`).toBe(count);
       }
     }
+  }, 300_000);
+});
+
+describe("やってみる", () => {
+  const deltaOf = (label: string) => presets.find((p) => p.label === label)!.params.delta!;
+
+  it("[やってみる] 分散を強く: δ = 0.03 では t = 3.6 t_B の山（高さ 0.3 超）が 6 個、既定の δ = 0.022 では 8 個", () => {
+    const n = peaksAt36(run(deltaOf("分散を強く"))).heights.length;
+    const nDefault = peaksAt36(run(DEFAULT)).heights.length;
+    console.info(`zabusky-kruskal 分散を強く: δ = ${deltaOf("分散を強く")} で ${n} 個（既定 ${nDefault} 個）`);
+    expect(deltaOf("分散を強く")).toBe(0.03);
+    expect(DEFAULT).toBe(0.022);
+    expect(n).toBe(6);
+    expect(nDefault).toBe(8);
+  }, 300_000);
+
+  it("[やってみる] 分散を弱く: δ = 0.015 では t = 3.6 t_B の山が 12 個", () => {
+    const n = peaksAt36(run(deltaOf("分散を弱く"))).heights.length;
+    console.info(`zabusky-kruskal 分散を弱く: δ = ${deltaOf("分散を弱く")} で ${n} 個`);
+    expect(deltaOf("分散を弱く")).toBe(0.015);
+    expect(n).toBe(12);
   }, 300_000);
 });

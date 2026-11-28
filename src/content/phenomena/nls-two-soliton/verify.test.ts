@@ -5,6 +5,7 @@ import { relativeL2Error } from "../../../lib/norms";
 import { createSolver, defaultParams, sampleExact, totalSteps, type SchrodingerSetup } from "../../../lib/simulation";
 import { gridPoints, type ComplexField } from "../../../solvers/grid";
 import sim, { N, T_COLLIDE, freeCenters, readParams } from "./sim";
+import presets from "./presets";
 
 type P = Record<string, number>;
 
@@ -194,5 +195,26 @@ describe("NLS の 2 ソリトン衝突", { timeout: LONG }, () => {
       expect(dP).toBeLessThan(1e-10);
       expect(dE).toBeLessThan(1e-7);
     }
+  });
+});
+
+describe("やってみる", { timeout: LONG }, () => {
+  const preset = (label: string) => presets.find((p) => p.label === label)!;
+
+  it("プリセットはパラメータを全部指定している（上の run のキャッシュと同じ並び）", () => {
+    for (const p of presets) expect(Object.keys(p.params).sort(), p.label).toEqual(Object.keys(DEFAULT).sort());
+  });
+
+  it("[やってみる] 同位相で正面衝突: 衝突中の |u| の最大値が 1.95〜2.01（a₁ + a₂ = 2 の近く）", () => {
+    const m = run({ ...preset("同位相で正面衝突").params }).collisionMax;
+    console.info(`nls-two-soliton 同位相で正面衝突: 衝突中の max|u| = ${m.toFixed(4)}`);
+    expect(m).toBeGreaterThan(1.95);
+    expect(m).toBeLessThan(2.01);
+  });
+
+  it("[やってみる] 逆位相で正面衝突: 衝突中の |u| の最大値が 1.3 未満", () => {
+    const m = run({ ...preset("逆位相で正面衝突").params }).collisionMax;
+    console.info(`nls-two-soliton 逆位相で正面衝突: 衝突中の max|u| = ${m.toFixed(4)}`);
+    expect(m).toBeLessThan(1.3);
   });
 });

@@ -8,6 +8,8 @@
  * - verify.test.ts に [保存量]・[収束]・[厳密解] のどれかの付いたテストがある
  * - index.mdx の verification に書いた種類ごとに、対応する付箋のテストがある
  * - 道筋（level・requires。src/site/pathway.ts）: 前提は実在するページで、前提の段階は自分以下、循環しない
+ * - presets.ts（「やってみる」。src/site/presets.ts）があれば: 2〜3 個で、パラメータは sim.ts の範囲内で step に乗り、
+ *   それぞれに「[やってみる] <label>」で始まるテストが verify.test.ts にある
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -16,7 +18,8 @@ import { parse as parseYaml } from "yaml";
 import { arxivUrl, formatDate, newestFirst } from "../src/lib/frontmatter";
 import { pageSchema as phenomenonSchema } from "../src/site/pageSchema";
 import { pathwayErrors } from "../src/site/pathway";
-import { defaultParams, totalSteps, type SimDefinition } from "../src/lib/simulation";
+import { presetTestPrefix, presetValues, type Preset } from "../src/site/presets";
+import { clampParam, defaultParams, totalSteps, type SimDefinition } from "../src/lib/simulation";
 
 const ROOT = join(import.meta.dirname, "..", "src", "content", "phenomena");
 const TAG = { conservation: "[保存量]", convergence: "[収束]", exact: "[厳密解]" } as const;
@@ -158,6 +161,29 @@ describe("現象ページのフォルダ規約", () => {
         expect(Math.log2(setup.grid.n) % 1).toBe(0);
         expect(setup.stepsPerFrame).toBeGreaterThanOrEqual(1);
       });
+
+      it.runIf(existsSync(join(dir, "presets.ts")))(
+        "presets.ts（やってみる）: sim.ts があり、2〜3 個で名前が重ならず、パラメータは範囲内で step に乗り、それぞれに「[やってみる] <label>」のテストがある",
+        async () => {
+          expect(hasSim, "presets.ts は sim.ts のあるページだけ").toBe(true);
+          const presets = ((await import(`../src/content/phenomena/${slug}/presets.ts`)) as { default: readonly Preset[] }).default;
+          const def = ((await import(`../src/content/phenomena/${slug}/sim.ts`)) as { default: SimDefinition }).default;
+          const test = readFileSync(join(dir, "verify.test.ts"), "utf8");
+          expect(presets.length).toBeGreaterThanOrEqual(2);
+          expect(presets.length).toBeLessThanOrEqual(3);
+          expect(new Set(presets.map((p) => p.label)).size).toBe(presets.length);
+          for (const p of presets) {
+            expect(p.note.trim().length, `${p.label} の note`).toBeGreaterThan(0);
+            for (const [k, v] of Object.entries(p.params)) {
+              const spec = def.params.find((q) => q.key === k);
+              expect(spec, `${p.label}: パラメータ ${k} が sim.ts に無い`).toBeDefined();
+              expect(clampParam(spec!, v), `${p.label}: ${k} = ${v} が範囲外か step に乗っていない`).toBe(v);
+            }
+            expect(() => totalSteps(def.setup(presetValues(p, defaultParams(def))))).not.toThrow();
+            expect(test.includes(presetTestPrefix(p)), `verify.test.ts に「${presetTestPrefix(p)}」で始まるテストが無い`).toBe(true);
+          }
+        },
+      );
 
       it("verify.test.ts に数値検証の付箋（[保存量]・[収束]・[厳密解]）付きのテストがあり、index.mdx の verification と対応している", () => {
         const test = readFileSync(join(dir, "verify.test.ts"), "utf8");
