@@ -4,7 +4,9 @@ import { linearGaussianWidth } from "../../../lib/exact";
 import { relativeL2Error } from "../../../lib/norms";
 import { createSolver, defaultParams, sampleExact, totalSteps } from "../../../lib/simulation";
 import { gridPoints, gridSpacing } from "../../../solvers/grid";
-import sim, { ALPHA } from "./sim";
+import sim, { ALPHA, CENTER } from "./sim";
+import { presetValues } from "../../../site/presets";
+import presets from "./presets";
 
 /** ページと同じ設定で tEnd まで計算する */
 function run(params: Record<string, number>) {
@@ -75,5 +77,52 @@ describe("Gauss 波束の分散", () => {
     const err = relativeL2Error(coarse.grid, solver.snapshot(), sampleExact(coarse, solver.t)!);
     console.info(`gaussian-dispersion N = 512: 相対 L² 誤差 = ${err.toExponential(3)}`);
     expect(err).toBeLessThan(1e-10);
+  });
+});
+
+/** |u| の半値全幅（最大の点から左右へたどり、最大の半分を切る点を線形補間で求める。周期的に） */
+function halfMaxWidth(u: { re: Float64Array; im: Float64Array }, dx: number): number {
+  const n = u.re.length;
+  const a = (j: number) => Math.hypot(u.re[((j % n) + n) % n]!, u.im[((j % n) + n) % n]!);
+  let jm = 0;
+  for (let j = 1; j < n; j++) if (a(j) > a(jm)) jm = j;
+  const half = a(jm) / 2;
+  const side = (dir: 1 | -1) => {
+    let j = jm;
+    while (a(j + dir) >= half) j += dir;
+    // a(j) ≥ half > a(j + dir)
+    return (j - jm + (dir * (a(j) - half)) / (a(j) - a(j + dir))) * dx;
+  };
+  return side(1) - side(-1);
+}
+
+const preset = (label: string) => presets.find((p) => p.label === label)!;
+
+describe("やってみる", () => {
+  it("[やってみる] その場で広がる: k₀ = 0 では t = 4 でも |u| の最大の点が初めの中心のままで、|u| が中心について左右対称（1e-12 以内）", () => {
+    const { setup, u } = run(presetValues(preset("その場で広がる"), defaultParams(sim)));
+    const x = gridPoints(setup.grid);
+    const n = x.length;
+    const jc = x.findIndex((v) => Math.abs(v - CENTER) < 1e-9);
+    expect(jc).toBeGreaterThanOrEqual(0);
+    const abs = (j: number) => Math.hypot(u.re[((j % n) + n) % n]!, u.im[((j % n) + n) % n]!);
+    let jm = 0;
+    for (let j = 1; j < n; j++) if (abs(j) > abs(jm)) jm = j;
+    let asym = 0;
+    for (let d = 1; d < n / 2; d++) asym = Math.max(asym, Math.abs(abs(jc + d) - abs(jc - d)));
+    console.info(`gaussian-dispersion k₀ = 0: 最大の点 x = ${x[jm]}, 左右の差の最大 = ${asym.toExponential(2)}`);
+    expect(jm).toBe(jc);
+    expect(asym / abs(jc)).toBeLessThan(1e-12);
+  });
+
+  it("[やってみる] 細く始める: s = 0.5 の t = 4 の |u| の半値幅が、s = 1 のときの 1.9〜2.1 倍", () => {
+    const dx = gridSpacing(sim.setup(defaultParams(sim)).grid);
+    const narrow = run(presetValues(preset("細く始める"), defaultParams(sim)));
+    const wide = run({ ...defaultParams(sim), s: 1 });
+    const ratio = halfMaxWidth(narrow.u, dx) / halfMaxWidth(wide.u, dx);
+    const theory = linearGaussianWidth(0.5, ALPHA, 4) / linearGaussianWidth(1, ALPHA, 4);
+    console.info(`gaussian-dispersion: t = 4 の半値幅の比（s = 0.5 / s = 1）= ${ratio.toFixed(4)}（理論 s(t) の比 ${theory.toFixed(4)}）`);
+    expect(ratio).toBeGreaterThan(1.9);
+    expect(ratio).toBeLessThan(2.1);
   });
 });

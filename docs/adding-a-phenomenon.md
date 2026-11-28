@@ -6,6 +6,7 @@
 src/content/phenomena/<slug>/
 ├── index.mdx        解説（frontmatter + 本文）
 ├── sim.ts           シミュレーションの定義（初期値・パラメータ・格子・時間刻み）
+├── presets.ts       「やってみる」のパラメータの組（任意。下の「やってみる」）
 └── verify.test.ts   数値検証（vitest。ページと同じ solver を Node で動かす）
 ```
 
@@ -101,6 +102,26 @@ verification:           # 「この計算の検証」欄。verify.test.ts のテ
 - 段階と前提は編集上の判断なので、PR の本文に書いて公開後レビューで直せるようにする。
 
 `tests/conventions.test.ts` が確かめること: `level` は 0〜3 の整数で必須、`requires` は slug の並びで重複しない、前提は実在するページで自分自身ではない、前提の段階が自分以下、前提をたどって循環しない（`pathwayErrors`）。
+
+### やってみる（presets.ts）
+
+ベンチのレールに、パラメータの組を 1 押しで入れるボタン（「やってみる」）を 2〜3 個置ける。読み手が最初に何を動かせばよいかを示すためのもの。`presets.ts` で `definePresets([...])` を default export する（型は `src/site/presets.ts`）。
+
+```ts
+import { definePresets } from "../../../site/presets";
+
+export default definePresets([
+  {
+    label: "逆位相で正面衝突",                         // ボタンの名前（ページの中で重ならない）
+    params: { a1: 1, a2: 1, v1: 1, v2: -1, phi: 1 },   // 書かなかったパラメータは既定値
+    note: "…衝突中の高さは 1.3 未満にとどまる。",         // 何が見えるか（主張）
+  },
+]);
+```
+
+- `note` に書く主張は、`verify.test.ts` に名前が `[やってみる] <label>` で始まるテストを置き、**プリセットの値そのもので** 確かめる。数値（高さ・個数・比など）を書いたら、その数値をテストで確かめる。
+- `tests/conventions.test.ts` が確かめること: `sim.ts` がある、2〜3 個、名前が重ならない、パラメータが `sim.ts` にあって範囲内で `step` に乗る、その設定で `setup` できる、各プリセットに `[やってみる] <label>` のテストがある。
+- 押すとパラメータが URL のクエリに入るので、その状態のリンクも共有できる。
 
 ## 4. verify.test.ts（必須）
 

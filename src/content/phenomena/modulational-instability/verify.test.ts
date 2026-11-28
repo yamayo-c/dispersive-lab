@@ -5,6 +5,7 @@ import { createSolver, defaultParams, sampleExact, totalSteps, type SchrodingerS
 import { FFT } from "../../../solvers/fft";
 import { makeGrid, type ComplexField } from "../../../solvers/grid";
 import sim, { ALPHA, DT, KAPPA, akhmediev, breatherGrowth, breatherWavenumber, growthRate, peregrine } from "./sim";
+import presets from "./presets";
 
 /** ページと同じ設定（格子点の数・時間刻みは変えられる） */
 function setupFor(a: number, opts: { n?: number; dtFactor?: number } = {}): SchrodingerSetup {
@@ -195,5 +196,34 @@ describe("変調不安定性と Akhmediev ブリーザー", () => {
         expect(m / (eps / 2)).toBeLessThan(1.01);
       }
     }
+  });
+});
+
+describe("やってみる", () => {
+  const aOf = (label: string) => presets.find((p) => p.label === label)!.params.a!;
+
+  it("[やってみる] 低い山: a = 0.05 の山の高さが 1 + 2√(2a) ≈ 1.63（相対 1e-4 以内）で、s = 2T に平面波に戻る（max | |u| − 1 | < 0.05）", () => {
+    const a = aOf("低い山");
+    const r = run(a);
+    const h = maxAbs(r.uPeak);
+    const theory = 1 + 2 * Math.sqrt(2 * a);
+    const back = deviationFromPlaneWave(r.uEnd);
+    console.info(`modulational-instability 低い山（a = ${a}）: 山 ${h.toFixed(5)}（理論 ${theory.toFixed(5)}）, 終わり ${back.toExponential(2)}`);
+    expect(Math.abs(h - theory) / theory).toBeLessThan(1e-4);
+    expect(Math.abs(theory - 1.63)).toBeLessThan(0.005);
+    expect(back).toBeLessThan(0.05);
+  });
+
+  it("[やってみる] Peregrine に近づく: a = 0.45 の山の高さが 1 + 2√(2a) ≈ 2.90（相対 1e-4 以内。a = 1/2 なら 3）で、s = 2T に平面波に戻る（max | |u| − 1 | < 0.05）", () => {
+    const a = aOf("Peregrine に近づく");
+    const r = run(a);
+    const h = maxAbs(r.uPeak);
+    const theory = 1 + 2 * Math.sqrt(2 * a);
+    const back = deviationFromPlaneWave(r.uEnd);
+    console.info(`modulational-instability Peregrine に近づく（a = ${a}）: 山 ${h.toFixed(5)}（理論 ${theory.toFixed(5)}）, 終わり ${back.toExponential(2)}`);
+    expect(Math.abs(h - theory) / theory).toBeLessThan(1e-4);
+    expect(Math.abs(theory - 2.9)).toBeLessThan(0.005);
+    expect(1 + 2 * Math.sqrt(2 * 0.5)).toBe(3);
+    expect(back).toBeLessThan(0.05);
   });
 });

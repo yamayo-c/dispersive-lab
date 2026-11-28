@@ -4,6 +4,8 @@ import { relativeL2Error } from "../../../lib/norms";
 import { createSolver, defaultParams, sampleExact, totalSteps, type SchrodingerSetup } from "../../../lib/simulation";
 import { gridPoints } from "../../../solvers/grid";
 import sim, { CENTER, LENGTH } from "./sim";
+import { presetValues } from "../../../site/presets";
+import presets from "./presets";
 
 /** 設定 setup で tEnd まで計算する */
 function runSetup(setup: SchrodingerSetup) {
@@ -143,5 +145,60 @@ describe("NLS の 1 ソリトンとガリレイ変換", () => {
       expect(dP).toBeLessThan(1e-10);
       expect(dE).toBeLessThan(2e-7);
     }
+  });
+});
+
+/** |u| の半値全幅（最大の点から左右へたどり、最大の半分を切る点を線形補間で求める。周期的に） */
+function halfMaxWidth(u: { re: Float64Array; im: Float64Array }, dx: number): number {
+  const n = u.re.length;
+  const a = (j: number) => Math.hypot(u.re[((j % n) + n) % n]!, u.im[((j % n) + n) % n]!);
+  let jm = 0;
+  for (let j = 1; j < n; j++) if (a(j) > a(jm)) jm = j;
+  const half = a(jm) / 2;
+  const side = (dir: 1 | -1) => {
+    let j = jm;
+    while (a(j + dir) >= half) j += dir;
+    // a(j) ≥ half > a(j + dir)
+    return (j - jm + (dir * (a(j) - half)) / (a(j) - a(j + dir))) * dx;
+  };
+  return side(1) - side(-1);
+}
+
+const preset = (label: string) => presets.find((p) => p.label === label)!;
+
+/** 形のずれ: max_x | |u| − |u_厳密| | を高さで割ったもの（位相のずれは含めない） */
+function shapeError(r: ReturnType<typeof run>): number {
+  const ex = sampleExact(r.setup, r.t)!;
+  let d = 0;
+  let top = 0;
+  for (let j = 0; j < ex.re.length; j++) {
+    const m = Math.hypot(ex.re[j]!, ex.im[j]!);
+    top = Math.max(top, m);
+    d = Math.max(d, Math.abs(Math.hypot(r.u.re[j]!, r.u.im[j]!) - m));
+  }
+  return d / top;
+}
+
+describe("やってみる", () => {
+  it("[やってみる] 止まったソリトン: a = 1, v = 0 では t = 40 でも最大の点が初めの中心から格子 1 点以内、高さ 1（相対 1e-2 以内）で、|u| が厳密解（形を変えない静止したソリトン）の |u| と高さの 1e-4 以内で一致する（形を変えない）", () => {
+    const r = run(presetValues(preset("止まったソリトン"), defaultParams(sim)));
+    const pk = peak(r);
+    const err = shapeError(r);
+    const dx = LENGTH / r.setup.grid.n;
+    console.info(`nls-soliton 止まったソリトン: 最大の点 x = ${pk.x.toFixed(4)}, 高さ ${pk.height.toFixed(5)}, 形のずれ ${err.toExponential(2)}`);
+    expect(periodicDistance(pk.x, CENTER)).toBeLessThanOrEqual(dx + 1e-12);
+    expect(Math.abs(pk.height - 1)).toBeLessThan(1e-2);
+    expect(err).toBeLessThan(1e-4);
+  });
+
+  it("[やってみる] 高く細いソリトン: a = 2, v = 0 の t = 40 の |u| の半値幅が a = 1 の半分（相対 1e-2 以内）で、|u| が厳密解の |u| と高さの 1e-4 以内で一致する（形を変えない）", () => {
+    const tall = run(presetValues(preset("高く細いソリトン"), defaultParams(sim)));
+    const low = run(presetValues(preset("止まったソリトン"), defaultParams(sim)));
+    const dx = LENGTH / tall.setup.grid.n;
+    const ratio = halfMaxWidth(tall.u, dx) / halfMaxWidth(low.u, dx);
+    const err = shapeError(tall);
+    console.info(`nls-soliton 高く細いソリトン: 半値幅の比（a = 2 / a = 1）= ${ratio.toFixed(5)}, 形のずれ ${err.toExponential(2)}`);
+    expect(Math.abs(ratio - 0.5) / 0.5).toBeLessThan(1e-2);
+    expect(err).toBeLessThan(1e-4);
   });
 });

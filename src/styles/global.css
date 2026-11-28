@@ -980,6 +980,49 @@ h3 {
   border-top-style: dashed;
 }
 
+/* 「やってみる」（presets.ts）: パラメータの組を 1 押しで入れる。選んでいるものは墨の枠 */
+.presets ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.preset {
+  display: block;
+  width: 100%;
+  padding: 7px 10px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.preset:hover {
+  border-color: var(--rule-strong);
+}
+
+.preset[aria-pressed="true"] {
+  border-color: var(--ink);
+}
+
+.preset-label {
+  display: block;
+  font-weight: 500;
+}
+
+.preset-note {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--step--2);
+  line-height: 1.65;
+  color: var(--graphite);
+}
+
 .param {
   display: flex;
   flex-direction: column;

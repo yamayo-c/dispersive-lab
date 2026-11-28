@@ -5,7 +5,8 @@ import DriftChart, { DRIFT_STYLES, type DriftSeries } from "./DriftChart";
 import { fileStem, frameCsv } from "./exportFrame";
 import FieldPlot, { type Curve, type PlotFill } from "./FieldPlot";
 import { FrameHistory, toFrame } from "./frameHistory";
-import { loadSim } from "./simModules";
+import { matchesPreset, presetValues, type Preset } from "../site/presets";
+import { loadPresets, loadSim } from "./simModules";
 import SpacetimeStrip, { type StripProbe } from "./SpacetimeStrip";
 import type { Frame, WorkerRequest, WorkerRequestBody, WorkerResponse } from "./workerProtocol";
 
@@ -48,6 +49,7 @@ type Probe = { x: number; t: number; value: number; arg?: number } | null;
  */
 export default function Simulation({ slug }: Props) {
   const [def, setDef] = useState<SimDefinition>();
+  const [presets, setPresets] = useState<readonly Preset[]>([]);
   const [params, setParams] = useState<Record<string, number>>({});
   const [meta, setMeta] = useState<Meta>();
   const [frame, setFrame] = useState<Frame>();
@@ -83,6 +85,12 @@ export default function Simulation({ slug }: Props) {
         setParams(paramsFromQuery(d, new URLSearchParams(window.location.search)));
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    // 「やってみる」のプリセット（presets.ts。無ければ空）
+    loadPresets(slug)
+      .then((p) => {
+        if (!cancelled) setPresets(p);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -524,6 +532,27 @@ export default function Simulation({ slug }: Props) {
                 </label>
               )}
             </div>
+          </fieldset>
+        )}
+
+        {presets.length > 0 && (
+          <fieldset className="presets">
+            <legend>やってみる</legend>
+            <ul>
+              {presets.map((p) => (
+                <li key={p.label}>
+                  <button
+                    type="button"
+                    className="preset"
+                    aria-pressed={matchesPreset(p, params, defaultParams(def))}
+                    onClick={() => setParams(presetValues(p, defaultParams(def)))}
+                  >
+                    <span className="preset-label">{p.label}</span>
+                    <span className="preset-note">{p.note}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </fieldset>
         )}
 

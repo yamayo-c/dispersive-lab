@@ -5,6 +5,7 @@ import { createSolver, defaultParams, sampleExact, totalSteps, type KdvSetup } f
 import { FFT, wavenumbers } from "../../../solvers/fft";
 import { gridPoints, makeGrid } from "../../../solvers/grid";
 import sim, { freeTrajectories, phaseShifts } from "./sim";
+import presets from "./presets";
 
 const cache = new Map<string, ReturnType<typeof runUncached>>();
 
@@ -262,5 +263,46 @@ describe("KdV の 2 ソリトン衝突と位相のずれ", () => {
       expect(mEx).toBeLessThan(1e-12);
       expect(mNum).toBeLessThan(1e-6);
     }
+  });
+});
+
+/** u の極大のうち、最大値の 1e-3 倍より高いものの数（周期的に） */
+function humpCount(u: Float64Array): number {
+  const n = u.length;
+  let top = 0;
+  for (const v of u) top = Math.max(top, v);
+  let c = 0;
+  for (let j = 0; j < n; j++) {
+    const a = u[(j + n - 1) % n]!;
+    const b = u[(j + 1) % n]!;
+    if (u[j]! > a && u[j]! >= b && u[j]! > 1e-3 * top) c++;
+  }
+  return c;
+}
+
+/** プリセットのパラメータで、追い越しの瞬間 t = 0 の解 */
+function atOvertake(label: string) {
+  const p = presets.find((q) => q.label === label)!.params;
+  const base = sim.setup({ ...defaultParams(sim), ...p }) as KdvSetup;
+  const setup: KdvSetup = { ...base, tEnd: 0 };
+  const solver = createSolver(setup);
+  solver.step(totalSteps(setup));
+  return { k1: p.k1!, k2: p.k2!, u: solver.values() };
+}
+
+describe("やってみる", () => {
+  it("[やってみる] 高さの差が大きい: k₁ = 2, k₂ = 0.5（高さ k²/2 = 2 と 0.125）では t = 0 の山が 1 つ", () => {
+    const { k1, k2, u } = atOvertake("高さの差が大きい");
+    console.info(`kdv-two-soliton 高さの差が大きい: 高さ ${(k1 * k1) / 2}, ${(k2 * k2) / 2}、t = 0 の山 ${humpCount(u)} 個`);
+    expect([(k1 * k1) / 2, (k2 * k2) / 2]).toEqual([2, 0.125]);
+    expect(humpCount(u)).toBe(1);
+  });
+
+  it("[やってみる] 高さが近い: k₁ = 1.2, k₂ = 1（高さ k²/2 = 0.72 と 0.5）では t = 0 も山が 2 つ", () => {
+    const { k1, k2, u } = atOvertake("高さが近い");
+    console.info(`kdv-two-soliton 高さが近い: 高さ ${(k1 * k1) / 2}, ${(k2 * k2) / 2}、t = 0 の山 ${humpCount(u)} 個`);
+    expect(Math.abs((k1 * k1) / 2 - 0.72)).toBeLessThan(1e-12);
+    expect((k2 * k2) / 2).toBe(0.5);
+    expect(humpCount(u)).toBe(2);
   });
 });
