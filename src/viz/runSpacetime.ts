@@ -1,18 +1,18 @@
-import { createSolver, startTime, totalSteps, type SimSetup } from "../lib/simulation";
+import { createSolver, isRealView, startTime, totalSteps, viewRange, type SimSetup } from "../lib/simulation";
 import { gridSpacing } from "../solvers/grid";
 import { Spacetime } from "./spacetime";
 
 /** 設定から時空図のラスタを用意する（横軸は xRange があればその範囲、無ければ区間全体） */
 export function spacetimeFor(setup: SimSetup, width: number, height: number, xRange?: readonly [number, number]): Spacetime {
   const g = setup.grid;
-  const range = xRange ?? (setup.kind === "schrodinger" ? setup.xRange : undefined) ?? [g.xMin, g.xMin + g.length];
+  const range = xRange ?? viewRange(setup) ?? [g.xMin, g.xMin + g.length];
   return new Spacetime({
     width,
     height,
     grid: { x0: g.xMin, dx: gridSpacing(g), n: g.n },
     xRange: range,
     tRange: [startTime(setup), setup.tEnd],
-    real: setup.kind === "kdv",
+    real: isRealView(setup),
   });
 }
 

@@ -1,5 +1,6 @@
 import { gridPoints, sampleField, type ComplexField, type Grid1D } from "../solvers/grid";
 import { KdvSolver } from "../solvers/kdv";
+import { LinearDispersive } from "../solvers/linear";
 import { SchrodingerSplitStep, type SchrodingerEquation } from "../solvers/schrodinger";
 
 /**
@@ -85,8 +86,45 @@ export interface KdvSetup {
   dealias?: boolean;
 }
 
+/**
+ * 分散関係 ω(k) をもつ線形の方程式（平面波 e^{i(kx − ωt)} が解になるもの）を Fourier 乗数で厳密に解く計算の設定。
+ * src/solvers/linear.ts の LinearDispersive。線形 Schrödinger（ω = αk²）、Airy（ω = −k³）、
+ * Klein–Gordon の正の振動数の枝（ω = √(1 + k²)）、移流（ω = ck）などを同じ形で扱う。
+ */
+export interface LinearSetup {
+  kind: "linear";
+  grid: Grid1D;
+  /** 分散関係 ω(k)。実数を返す */
+  omega: (k: number) => number;
+  /** 時間刻み（時間方向の誤差は無いので、描画の間隔を決めるだけ） */
+  dt: number;
+  /** 描画 1 回あたりに進めるステップ数 */
+  stepsPerFrame: number;
+  /** ここまで進めたら止める時刻（dt の整数倍にする） */
+  tEnd: number;
+  /** 初期値 u₀(x) = [Re, Im] */
+  initial: (x: number) => readonly [number, number];
+  /** 厳密解がある場合 u(x, t) = [Re, Im]。描画に重ね、誤差を表示する */
+  exact?: (x: number, t: number) => readonly [number, number];
+  /** 時刻 t でグラフに重ねる縦線の印（任意） */
+  markers?: (t: number) => readonly Marker[];
+  /** 縦軸の表示範囲（省略時は初期値の最大値から決める） */
+  yRange?: readonly [number, number];
+  /** 横軸の表示範囲（省略時は区間全体） */
+  xRange?: readonly [number, number];
+  /**
+   * 描き方（省略時は "complex"）。
+   * - "complex": ほかの複素数の場と同じ（|u|・Re u・Im u を切り替える）。
+   * - "re": 実部 Re u を実数の場として描く（線グラフ・時空図の帯・一覧のサムネイルとも Re u）。
+   *   平面波の山のように、|u| では見えない位相の動きを見せるときに使う。
+   */
+  view?: "complex" | "re";
+  /** 線グラフに最初から Re u も描く（view が "complex" のときだけ。読み手は切り替えられる） */
+  showRe?: boolean;
+}
+
 /** 方程式の種類が増えたらここに union で足す */
-export type SimSetup = SchrodingerSetup | KdvSetup;
+export type SimSetup = SchrodingerSetup | KdvSetup | LinearSetup;
 
 /** 時間発展の solver に共通の操作 */
 export interface SimSolver {
@@ -135,6 +173,21 @@ export function paramsToQuery(def: SimDefinition<SimSetup>, values: ParamValues,
   return q;
 }
 
+/** 実数の場として描くか（KdV と、Re u を描く線形の設定） */
+export function isRealView(setup: SimSetup): boolean {
+  return setup.kind === "kdv" || (setup.kind === "linear" && setup.view === "re");
+}
+
+/** 画面に出す場の名前（実数の場として描くときの縦軸・凡例。複素数の場では "u"） */
+export function fieldLabel(setup: SimSetup): string {
+  return setup.kind === "linear" && setup.view === "re" ? "Re u" : "u";
+}
+
+/** 横軸の表示範囲（設定に無ければ undefined = 区間全体） */
+export function viewRange(setup: SimSetup): readonly [number, number] | undefined {
+  return setup.kind === "kdv" ? undefined : setup.xRange;
+}
+
 /** 計算を始める時刻（KdV の設定で tStart を与えたときだけ 0 以外） */
 export function startTime(setup: SimSetup): number {
   return setup.kind === "kdv" ? (setup.tStart ?? 0) : 0;
@@ -153,11 +206,17 @@ export function totalSteps(setup: SimSetup): number {
 /** 設定から solver を作り、初期値を入れる */
 export function createSolver(setup: SchrodingerSetup): SchrodingerSplitStep;
 export function createSolver(setup: KdvSetup): KdvSolver;
-export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver;
-export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver {
+export function createSolver(setup: LinearSetup): LinearDispersive;
+export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive;
+export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive {
   if (setup.kind === "kdv") {
     const solver = new KdvSolver(setup.grid, setup.dt, { dealias: setup.dealias });
     solver.setState(sampleReal(setup.grid, setup.initial), startTime(setup));
+    return solver;
+  }
+  if (setup.kind === "linear") {
+    const solver = new LinearDispersive(setup.grid, setup.omega, setup.dt);
+    solver.setState(sampleField(setup.grid, setup.initial), 0);
     return solver;
   }
   const solver = new SchrodingerSplitStep(setup.grid, setup.equation, setup.dt);

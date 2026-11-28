@@ -1,0 +1,82 @@
+---
+title: "分散関係: 平面波を入れて ω(k) を読む"
+summary: 線形の方程式に平面波 exp(i(kx − ωt)) を入れると、振動数 ω が波数 k の関数 ω(k) として決まる。Schrödinger・Airy・Klein–Gordon・移流の 4 つで、山の進む速さ ω/k が波数によってどう変わるかを見比べる。
+equation: u(x,t) = e^{i(kx - \omega t)} \;\Longrightarrow\; \omega = \omega(k)
+published: 2026-11-29
+equations: [linear-schrodinger, kdv, nlkg]
+tags: [dispersion, exact-solution]
+level: 1
+requires: []
+linear: true
+verification:
+  - kind: exact
+    description: 4 つの方程式と波数 k = 0.5, 1, …, 3 のすべてで、t = 6 の数値解と平面波 e^{i(kx − ω(k)t)} の相対 L² 誤差が 1e-12 未満（実測 8.4e-15 以下）。格子点を半分（N = 256）にしても同じ（実測 8.5e-15 以下）。
+  - kind: exact
+    description: 数値解の x = 0 での位相 arg u(0, t) をコマごとに追って測った ω が、分散関係 ω(k) と相対 1e-12 以内で一致する（実測 1.3e-15 以下。k = 2 では 4、−8、√5 = 2.2360679775、2）。
+  - kind: exact
+    description: 山の印 x = (ω/k)t は、すべての設定のすべてのコマで Re u ≥ 0.999 の点（山）の上にある（実測の最小 0.99933。格子点とのずれ dx/2 による）。
+  - kind: conservation
+    description: すべての設定で、質量 ∫|u|² の相対変化が 1e-13 未満（実測 2.8e-16 以下）。
+  - kind: convergence
+    description: 計算した解をページの 4 つの方程式（Klein–Gordon は Re u を u_tt − u_xx + u = 0）に代入すると、時間微分を刻み h の中心差分で近似した残差が h を半分にするたび 1/4 になる（k = 3、h = 0.004 → 0.002 → 0.001 で、Airy は 1.95e-3 → 4.86e-4 → 1.22e-4）。残差は差分の誤差だけで、ω の符号の取り違えがあれば縮まない。
+---
+
+## 何が起きているか
+
+### 平面波を入れる
+
+波数 $k$、振動数 $\omega$ の **平面波**
+
+$$
+u(x,t) = e^{i(kx - \omega t)}, \qquad \mathrm{Re}\,u = \cos(kx - \omega t)
+$$
+
+は、$\mathrm{Re}\,u = 1$ になる点（山）が $kx - \omega t = 2\pi n$ のところにあります。山の位置は
+
+$$
+x = \frac{\omega}{k}\,t + \frac{2\pi n}{k}
+$$
+
+なので、山は一定の速さ $\omega/k$ で進みます。これを **位相速度** といいます。
+
+線形の方程式に平面波を代入すると、$\partial_t$ は $-i\omega$ を、$\partial_x$ は $ik$ を掛けることになり、方程式は $\omega$ と $k$ の関係式になります。これが **分散関係** $\omega = \omega(k)$ です。
+
+| 方程式 | 代入すると | 分散関係 | 山の速さ $\omega/k$ |
+| --- | --- | --- | --- |
+| Schrödinger $i u_t + u_{xx} = 0$ | $\omega - k^2 = 0$ | $\omega = k^2$ | $k$ |
+| Airy $u_t + u_{xxx} = 0$ | $-i\omega - ik^3 = 0$ | $\omega = -k^3$ | $-k^2$ |
+| Klein–Gordon $u_{tt} - u_{xx} + u = 0$ | $-\omega^2 + k^2 + 1 = 0$ | $\omega = \sqrt{1 + k^2}$ | $\sqrt{1+k^2}/k$ |
+| 移流 $u_t + u_x = 0$ | $-i\omega + ik = 0$ | $\omega = k$ | $1$ |
+
+Airy 方程式は KdV 方程式 $u_t + 6uu_x + u_{xxx} = 0$ の非線形項を落としたもの、Klein–Gordon 方程式は非線形 Klein–Gordon 方程式の非線形項を落としたものです。Klein–Gordon 方程式は時間について 2 階なので $\omega = \pm\sqrt{1+k^2}$ の 2 つの枝があり、ここでは正の枝をとっています（$\cos(kx - \omega t)$ は実数の解になります）。
+
+### 波数によって速さが違う
+
+上のつまみで方程式と波数 $k$ を選ぶと、線グラフに $\mathrm{Re}\,u$ が、その下の時空図の帯に山の筋が描かれます。点線の印は $t = 0$ に $x = 0$ にあった山で、速さ $\omega/k$ で動かしています。
+
+- **Schrödinger**: 山の速さは $k$。波数を倍にすると速さも倍になります（「やってみる」の「波数を半分に」）。
+- **Airy**: $\omega/k = -k^2 < 0$ なので、山は **左へ** 進みます。波数が大きいほど速く、$k = 3$ では速さ 9 です。
+- **Klein–Gordon**: $\omega/k = \sqrt{1+k^2}/k$ はいつも 1 より大きく、$k$ を小さくするほど速くなります。
+- **移流**: $\omega = k$ なので、どの波数でも速さは 1 です。
+
+移流のように $\omega/k$ が $k$ によらない方程式では、どんな波形もそのままの形で進みます（$u(x,t) = u_0(x - t)$）。$\omega/k$ が $k$ によって変わる方程式では、ほかの 3 つのように波数ごとに進む速さが違います。これが **分散** です。
+
+### なぜ ω(k) だけで決まるのか
+
+周期区間では、初期値を Fourier 級数 $u_0(x) = \sum_k \hat u_k e^{ikx}$ に展開できます。線形の方程式では各成分が平面波として別々に動くので、解は
+
+$$
+u(x,t) = \sum_k \hat u_k\, e^{i(kx - \omega(k)t)}
+$$
+
+と書けます。分散関係 $\omega(k)$ が分かれば、どんな初期値の動きも決まるということです。$\omega/k$ が成分ごとに違うと、成分どうしの重なり方が時間とともに変わり、波形がくずれていきます。[Gauss 波束の分散](/phenomena/gaussian-dispersion/) や [Talbot 効果](/phenomena/talbot-effect/) のページは、$\omega = k^2$ のときにこの和がどう振る舞うかを見ています。
+
+山の速さ $\omega/k$ が 1 を超える Klein–Gordon 方程式でも、波の塊（波束）は $\omega/k$ ではなく別の速さ $d\omega/dk$（群速度）で進みます。Klein–Gordon 方程式では $d\omega/dk = k/\sqrt{1+k^2}$ で、これはいつも 1 より小さくなります。
+
+## 計算の方法
+
+計算は Fourier スペクトル法で、各 Fourier 係数に $e^{-i\omega(k)t}$ を掛けるだけです（格子点 $N = 512$）。時間刻みによる誤差はなく、残る誤差は丸め誤差だけです。この計算は分散関係そのものを使っているので、下の検証では、平面波の式と比べるだけでなく、計算した解を **方程式そのものに代入** して残差が時間の差分の誤差だけになることも確かめています（$\omega$ の符号を取り違えていれば残差は縮みません）。
+
+区間は長さ $4\pi$ の周期区間なので、平面波の波数は $k = m/2$（$m$ は整数）に限られます。つまみの刻みが 0.5 なのはそのためです。
+
+Schrödinger 方程式の解は複素数で $|u| = 1$ は一定なので、このページでは方程式によらず実部 $\mathrm{Re}\,u$ を描いています（時空図の帯の明るさも $\mathrm{Re}\,u$ です）。
