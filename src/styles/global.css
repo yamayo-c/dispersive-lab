@@ -1942,3 +1942,175 @@ kbd {
     gap: 8px 16px;
   }
 }
+
+/* ===== 時空図の読み方の図（SpacetimeReading.tsx） ===== */
+
+.sr {
+  margin: 1.6rem 0;
+  font-family: var(--font-ui);
+}
+
+/* 本文のカラムからはみ出して、3 枚を横に並べる幅を取る */
+.prose .sr {
+  width: min(var(--page-max) - 2 * var(--gutter), 100vw - 2 * var(--gutter));
+  max-width: none;
+}
+
+.sr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+  background: var(--stage);
+  color: var(--stage-ink);
+  border-radius: 3px;
+  padding: 14px;
+}
+
+.sr-panel {
+  min-width: 0;
+}
+
+.sr-panel p {
+  margin: 0;
+}
+
+.sr-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--step-0);
+  margin-bottom: 4px !important;
+}
+
+.sr-height {
+  font-size: var(--step--2);
+  color: var(--stage-dim);
+}
+
+.sr-wave {
+  display: block;
+  width: 100%;
+  height: 72px;
+  overflow: visible;
+}
+
+.sr-wave path {
+  fill: none;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.sr-wave .sr-now {
+  stroke: var(--plot-abs);
+  stroke-width: 1.6;
+}
+
+.sr-wave .sr-initial {
+  stroke: var(--stage-dim);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.sr-wave .sr-base {
+  stroke: var(--stage-axis);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.sr-st {
+  position: relative;
+  margin-top: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.sr-st canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2; /* 内部の解像度（readingRun.ts の 600 × 201）とは別に、表示の縦横比を決める */
+  border-radius: 2px;
+}
+
+.sr-cursor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid var(--stage-ink);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.sr-zero {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--stage-axis);
+  pointer-events: none;
+}
+
+.sr-tlab {
+  position: absolute;
+  left: 6px;
+  font-size: var(--step--2);
+  color: var(--stage-dim);
+  pointer-events: none;
+}
+
+.sr-tlab-top {
+  top: 4px;
+}
+
+.sr-tlab-bottom {
+  bottom: 4px;
+}
+
+.sr-xaxis {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--step--2);
+  color: var(--stage-dim);
+  margin-top: 3px;
+}
+
+.sr-cap {
+  font-size: var(--step--1);
+  line-height: 1.6;
+  color: var(--stage-ink);
+  margin-top: 6px !important;
+}
+
+.sr-control {
+  max-width: 28rem;
+  margin: 14px 0 0;
+  font-size: var(--step--1);
+}
+
+.sr-control label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.sr-control input[type="range"] {
+  width: 100%;
+  margin: 8px 0 2px;
+  accent-color: var(--ink);
+}
+
+.sr-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--step--2);
+  color: var(--graphite);
+}
+
+.sr figcaption {
+  font-size: var(--step--1);
+  line-height: 1.75;
+  color: var(--graphite);
+  margin-top: 8px;
+  max-width: var(--measure);
+}
