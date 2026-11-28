@@ -1385,6 +1385,122 @@ h3 {
   margin-top: 40px;
 }
 
+/* ===== トップの図の案「広がる／まとまる」（HeroSpread.tsx。/drafts/hero/） ===== */
+
+.hs-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 振幅のつまみと max|u| の曲線。広い画面では図の右下に重ね、狭い画面では図の下に置く */
+.hs-panel {
+  position: absolute;
+  right: max(var(--gutter), (100% - var(--page-max)) / 2 + var(--gutter));
+  bottom: 20px;
+  width: 16.5rem;
+  padding: 12px 14px 10px;
+  background: color-mix(in srgb, var(--stage) 82%, transparent);
+  border: 1px solid var(--stage-axis);
+  border-radius: 2px;
+  font-family: var(--font-ui);
+  font-size: var(--step--1);
+  color: var(--stage-ink);
+}
+
+.hs-control label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.hs-value {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--step-1);
+}
+
+.hs-control input[type="range"] {
+  width: 100%;
+  margin: 8px 0 2px;
+  accent-color: var(--stage-ink);
+}
+
+.hs-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--step--2);
+  color: var(--stage-dim);
+}
+
+.hs-chart {
+  margin: 10px 0 0;
+}
+
+.hs-chart svg {
+  display: block;
+  width: 100%;
+  max-width: 18rem;
+  height: auto;
+}
+
+.hs-chart figcaption {
+  margin-top: 2px;
+  font-size: var(--step--2);
+  line-height: 1.6;
+  color: var(--stage-dim);
+}
+
+.hs-grid {
+  stroke: var(--stage-grid);
+  stroke-width: 1;
+}
+
+.hs-tick {
+  font-family: var(--font-num);
+  font-size: 10px;
+  fill: var(--stage-dim);
+}
+
+.hs-ref {
+  fill: none;
+  stroke: var(--stage-dim);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.hs-curve {
+  fill: none;
+  stroke: var(--stage-ink);
+  stroke-width: 1.5;
+}
+
+.draft-notice {
+  margin-top: 20px;
+}
+
+@media (max-width: 47.99rem) {
+  .hero-spread .hero-figure {
+    display: flex;
+    flex-direction: column;
+    aspect-ratio: auto;
+  }
+
+  .hero-spread .hs-canvas {
+    aspect-ratio: 4 / 5;
+    height: auto;
+  }
+
+  .hs-panel {
+    position: static;
+    width: auto;
+    margin: 0;
+    border-width: 1px 0 0;
+    padding: 14px var(--gutter);
+    background: var(--stage);
+  }
+}
+
 /* ===== 道筋（src/site/pathway.ts）: 現象ページの帯と、トップの「どこから読むか」 ===== */
 
 /* 現象ページの題名の下: 段階・前提・この先 */
