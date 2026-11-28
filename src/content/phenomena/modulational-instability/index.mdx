@@ -5,6 +5,8 @@ equation: i\,\partial_t u + \tfrac12\,\partial_x^2 u + |u|^2 u = 0, \qquad x \in
 published: 2026-11-28
 equations: [nls]
 tags: [modulational-instability, breather, exact-solution]
+level: 2
+requires: [nls-soliton]
 verification:
   - kind: exact
     description: 既定のパラメータ（a = 0.25）で、ピーク（s = 6）と終わり（s = 12）の数値解と Akhmediev ブリーザーの相対 L² 誤差（複素数のまま比較）が 3e-5 未満（実測 9.52e-6、1.07e-5）。a = 0.05, 0.1, 0.35, 0.45 では 1e-3 未満（実測 4.9e-6〜1.2e-5、a = 0.45 の終わりだけ 3.28e-4）。式そのものも、差分で方程式に代入した残差が刻みを半分にすると 1/4 になる（比 4.00）こと、t = 0 の最大値が 1 + 2√(2a) であること、a = 0.49, 0.499, 0.4999 で Peregrine 解との差（|x|, |t| ≤ 2 で最大 4.4e-2、4.4e-3、4.4e-4）が 1/10 ずつ縮むことで確かめた。

@@ -5,6 +5,8 @@ equation: u_t + 6\,u\,u_x + u_{xxx} = 0, \qquad x \in \mathbb{R}/160\mathbb{Z}
 published: 2026-11-26
 equations: [kdv]
 tags: [soliton, collision, exact-solution]
+level: 2
+requires: [nls-soliton]
 verification:
   - kind: exact
     description: 既定のパラメータ（k₁ = 1.5, k₂ = 1）で、t = T の数値解と広田の 2 ソリトン解の相対 L² 誤差が 1e-6 未満（実測 2.89e-7）。パラメータの範囲の四隅では 1e-4 未満（実測 7.8e-9〜4.1e-5。k₁ = 2 で大きい）。

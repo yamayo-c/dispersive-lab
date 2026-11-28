@@ -5,6 +5,8 @@ equation: i\,\partial_t u + \partial_x^2 u + 2|u|^2 u = 0, \qquad x \in \mathbb{
 published: 2026-11-23
 equations: [nls]
 tags: [soliton, exact-solution]
+level: 1
+requires: [gaussian-dispersion]
 verification:
   - kind: exact
     description: 既定のパラメータ（a = 1.5, v = 1）で、t = 40 の数値解と厳密解の相対 L² 誤差（複素数のまま比較）が 3e-3 未満（実測 1.30e-3）。パラメータの範囲の四隅では 1.5e-2 未満（実測 1.14e-4〜7.28e-3。|v| = 2 では周期境界をまたぐ）。

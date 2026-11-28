@@ -5,6 +5,7 @@ import Checks from "../components/Checks.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { formatDate, newestFirst } from "../lib/frontmatter";
 import { EQUATION_IDS, EQUATIONS, TAG_IDS, TAGS } from "../lib/taxonomy";
+import { mapColumns } from "../site/pathway";
 import { HERO_SLUG, heroUrl, thumbnailUrl } from "../viz/thumbnails";
 
 const entries = (await getCollection("phenomena")).sort(newestFirst);
@@ -18,6 +19,17 @@ const hero = { wide: await heroUrl("wide"), tall: await heroUrl("tall") };
 const count = (pred: (e: (typeof entries)[number]) => boolean) => entries.filter(pred).length;
 const eqChips = EQUATION_IDS.map((id) => ({ id, label: EQUATIONS[id].label, n: count((e) => e.data.equations.includes(id)) })).filter((c) => c.n > 0);
 const tagChips = TAG_IDS.map((id) => ({ id, label: TAGS[id].label, n: count((e) => e.data.tags.includes(id)) })).filter((c) => c.n > 0);
+
+// 道筋の図（src/site/pathway.ts）: 列 = 段階、段 = 線形／非線形。線はブラウザの <script> が札の位置から引く
+const titleOf = new Map(entries.map((e) => [e.id, e.data.title]));
+const columns = mapColumns(entries).map((col, i) => ({
+  ...col,
+  index: i + 1,
+  rows: [
+    { key: "linear", label: "線形の方程式", row: 3, nodes: col.linear },
+    { key: "nonlinear", label: "非線形の方程式", row: 5, nodes: col.nonlinear },
+  ].filter((r) => r.nodes.length > 0),
+}));
 ---
 
 <BaseLayout>
@@ -56,6 +68,58 @@ const tagChips = TAG_IDS.map((id) => ({ id, label: TAGS[id].label, n: count((e) 
         </p>
       </div>
     </div>
+
+    <section class="pathway" id="pathway" aria-labelledby="pathway-heading">
+      <div class="list-head">
+        <h2 id="pathway-heading">どこから読むか</h2>
+        <p>
+          段階の数が大きいほど、読むのに要る知識が増えます。前提は「先に読んでおくとよいページ」です。広い画面では前提を線で結び、札にポインタを当てるか
+          Tab で選ぶと、そのページの前提とこの先だけが濃く残ります。
+        </p>
+      </div>
+
+      <div class="path-map" data-path-map style={`--path-cols: ${columns.length}`}>
+        <svg class="path-edges" data-path-edges aria-hidden="true">
+          <defs>
+            <marker id="path-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0 0 L8 4 L0 8 Z" />
+            </marker>
+          </defs>
+        </svg>
+        <p class="path-row-label" style="grid-row: 2">線形の方程式</p>
+        <p class="path-row-label" style="grid-row: 4">非線形の方程式</p>
+        {
+          columns.map((col) => (
+            <div class="path-col" style={`grid-column: ${col.index}`}>
+              <h3 class="path-level" style={`grid-column: ${col.index}`}>
+                <span class="path-level-n">段階 {col.level}</span>
+                {col.label}
+              </h3>
+              {col.rows.map((r) => (
+                <div class="path-cell" style={`grid-column: ${col.index}; grid-row: ${r.row}`}>
+                  <p class="path-sub">{r.label}</p>
+                  <ul>
+                    {r.nodes.map((e) => (
+                      <li>
+                        <a class="path-node" href={`/phenomena/${e.id}/`} data-id={e.id} data-requires={e.data.requires.join(" ")}>
+                          {thumbs.get(e.id) ? <img src={thumbs.get(e.id)!} width="96" height="72" loading="lazy" alt="" /> : <span class="path-thumb" />}
+                          <span class="path-text">
+                            <span class="path-title">{e.data.title}</span>
+                            <span class="path-pre">
+                              前提: {e.data.requires.length > 0 ? e.data.requires.map((r) => titleOf.get(r) ?? r).join("、") : "なし"}
+                            </span>
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ))
+        }
+      </div>
+    </section>
 
     <div class="list-head" id="phenomena">
       <h2>現象</h2>
@@ -194,5 +258,135 @@ const tagChips = TAG_IDS.map((id) => ({ id, label: TAGS[id].label, n: count((e) 
 
     form.hidden = false;
     render();
+  }
+</script>
+
+<script>
+  import { reachable, type PathNode } from "../site/pathway";
+
+  // 道筋の図: 札の位置から前提の線を引き、選んだ札の前提とこの先だけを濃く残す。
+  // 線は飾り（aria-hidden）で、同じ内容は各札の「前提:」の文が持つ。狭い画面（1 列）では線を引かない。
+  const map = document.querySelector<HTMLElement>("[data-path-map]");
+  const svg = document.querySelector<SVGSVGElement>("[data-path-edges]");
+  if (map && svg) {
+    const cards = [...map.querySelectorAll<HTMLAnchorElement>(".path-node")];
+    const nodes: PathNode[] = cards.map((a) => ({
+      id: a.dataset.id ?? "",
+      data: { level: 0, requires: (a.dataset.requires ?? "").split(" ").filter(Boolean), equations: [], published: "" },
+    }));
+    const NS = "http://www.w3.org/2000/svg";
+    let paths: SVGPathElement[] = [];
+
+    /** 列を飛ばす線が通る、札の無い横の通り道。札の上下にこれだけの余白を取り、これより狭い隙間は通らない */
+    const LANE_PAD = 8;
+    const LANE_MIN = 20;
+
+    /** 区間 [lo, hi] のうち、busy のどれにも掛からない隙間の真ん中の y の候補 */
+    const freeLanes = (busy: [number, number][], lo: number, hi: number): number[] => {
+      const lanes: number[] = [];
+      let start = lo;
+      for (const [a, b] of [...busy].sort((p, q) => p[0] - q[0])) {
+        if (a - start >= LANE_MIN) lanes.push((start + a) / 2);
+        start = Math.max(start, b);
+      }
+      if (hi - start >= LANE_MIN) lanes.push((start + hi) / 2);
+      return lanes;
+    };
+
+    const draw = () => {
+      for (const p of paths) p.remove();
+      paths = [];
+      if (getComputedStyle(map).display !== "grid") return;
+      const box = map.getBoundingClientRect();
+      svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+      const rects = new Map(
+        cards.map((a) => {
+          const r = a.getBoundingClientRect();
+          return [a.dataset.id ?? "", { l: r.left - box.left, r: r.right - box.left, t: r.top - box.top, b: r.bottom - box.top, cy: r.top + r.height / 2 - box.top }];
+        }),
+      );
+      const all = [...rects.values()];
+      const edges = nodes.flatMap((n) => n.data.requires.filter((r) => rects.has(r)).map((r) => ({ from: r, to: n.id })));
+      // 札の左の辺に入る線と右の辺から出る線の数。同じ列の線を、空いているほうの側に回すのに使う
+      const sideLoad = new Map(cards.map((a) => [a.dataset.id ?? "", { left: 0, right: 0 }]));
+      for (const e of edges) {
+        if (rects.get(e.from)!.r <= rects.get(e.to)!.l) {
+          sideLoad.get(e.from)!.right++;
+          sideLoad.get(e.to)!.left++;
+        }
+      }
+
+      for (const e of edges) {
+        const from = rects.get(e.from)!, to = rects.get(e.to)!;
+        let d: string;
+        if (from.r <= to.l) {
+          // 右の列へ: 右の辺の中ほどから出て、左の辺の中ほどへ水平に入る
+          const x1 = from.r, y1 = from.cy, x2 = to.l - 2, y2 = to.cy;
+          // 間の列にある札（線が札の下をくぐると、その札から出た線に見えるので避ける）
+          const between = all.filter((c) => c.l >= from.r && c.r <= to.l);
+          const lanes = freeLanes(
+            between.map((c): [number, number] => [c.t - LANE_PAD, c.b + LANE_PAD]),
+            Math.min(...all.map((c) => c.t)),
+            Math.max(...all.map((c) => c.b)) + 2 * LANE_MIN,
+          );
+          if (between.length === 0 || lanes.length === 0) {
+            const k = Math.max(24, (x2 - x1) / 2);
+            d = `M${x1} ${y1} C${x1 + k} ${y1} ${x2 - k} ${y2} ${x2} ${y2}`;
+          } else {
+            // 列を飛ばす: 間の列では札の無い高さを水平に通る
+            const lane = lanes.reduce((best, y) => (Math.abs(y - y1) + Math.abs(y - y2) < Math.abs(best - y1) + Math.abs(best - y2) ? y : best));
+            const ix1 = Math.min(...between.map((c) => c.l)), ix2 = Math.max(...between.map((c) => c.r));
+            const g1 = (x1 + ix1) / 2, g2 = (ix2 + x2) / 2;
+            d = `M${x1} ${y1} C${g1} ${y1} ${g1} ${lane} ${ix1} ${lane} L${ix2} ${lane} C${g2} ${lane} ${g2} ${y2} ${x2} ${y2}`;
+          }
+        } else {
+          // 同じ列: 左右のうち、ほかの線がつながっていない側の外を回る
+          const lf = sideLoad.get(e.from)!, lt = sideLoad.get(e.to)!;
+          if (lf.left + lt.left <= lf.right + lt.right) {
+            d = `M${from.l} ${from.cy} C${from.l - 32} ${from.cy} ${to.l - 34} ${to.cy} ${to.l - 2} ${to.cy}`;
+          } else {
+            d = `M${from.r} ${from.cy} C${from.r + 32} ${from.cy} ${to.r + 34} ${to.cy} ${to.r + 2} ${to.cy}`;
+          }
+        }
+        const p = document.createElementNS(NS, "path");
+        p.setAttribute("d", d);
+        p.setAttribute("marker-end", "url(#path-arrow)");
+        p.dataset.from = e.from;
+        p.dataset.to = e.to;
+        svg.append(p);
+        paths.push(p);
+      }
+    };
+
+    const highlight = (id: string | null) => {
+      map.classList.toggle("is-focused", id !== null);
+      if (id === null) {
+        for (const a of cards) a.classList.remove("is-dim", "is-active");
+        for (const p of paths) p.classList.remove("is-dim");
+        return;
+      }
+      const up = reachable(nodes, id, false).add(id);
+      const down = reachable(nodes, id, true).add(id);
+      for (const a of cards) {
+        const k = a.dataset.id ?? "";
+        a.classList.toggle("is-active", k === id);
+        a.classList.toggle("is-dim", !up.has(k) && !down.has(k));
+      }
+      for (const p of paths) {
+        const f = p.dataset.from ?? "", t = p.dataset.to ?? "";
+        p.classList.toggle("is-dim", !((up.has(f) && up.has(t)) || (down.has(f) && down.has(t))));
+      }
+    };
+
+    for (const a of cards) {
+      a.addEventListener("pointerenter", () => highlight(a.dataset.id ?? null));
+      a.addEventListener("focus", () => highlight(a.dataset.id ?? null));
+      a.addEventListener("pointerleave", () => highlight(null));
+      a.addEventListener("blur", () => highlight(null));
+    }
+
+    new ResizeObserver(draw).observe(map);
+    document.fonts?.ready.then(draw);
+    draw();
   }
 </script>

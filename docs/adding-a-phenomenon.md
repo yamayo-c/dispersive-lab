@@ -36,7 +36,7 @@ src/content/phenomena/<slug>/
 
 ## 3. index.mdx
 
-frontmatter（スキーマは `src/lib/frontmatter.ts`）:
+frontmatter（スキーマは `src/lib/frontmatter.ts` に、道筋の項目 `level`・`requires` を `src/site/pageSchema.ts` で足したもの）:
 
 ```yaml
 title: ページの題名
@@ -45,6 +45,8 @@ equation: i\,\partial_t u + \partial_x^2 u = 0   # KaTeX の display 数式。$$
 published: 2026-11-23   # 公開日。PR を出す日（日本時間）。一覧はこの新しい順に並ぶ
 equations: [linear-schrodinger]   # 扱う方程式。1 つ以上。src/lib/taxonomy.ts の EQUATIONS のキー
 tags: [dispersion, exact-solution]  # 現象・概念。src/lib/taxonomy.ts の TAGS のキー（下の「分類の語彙」）
+level: 2                # 段階 0〜3（下の「段階と前提」）
+requires: [nls-soliton] # 直接の前提のページの slug。無ければ省くか []
 preprint:               # 任意。査読前の preprint に基づくページだけ書く
   arxiv: "2401.01234"   # arXiv の番号（版の v は付けない。旧形式 math/0601001 も可）。文字列として引用符で囲む
   version: 2            # 基にした版
@@ -81,6 +83,25 @@ verification:           # 「この計算の検証」欄。verify.test.ts のテ
 3. 承認・差し戻しのあとに `taxonomy.ts` がさらに変わると、ラベルは外れてレビューをやり直す。
 4. PR を出した側は、`vocabulary-approved` と `vocabulary-rejected` を自分で付けない。
 
+### 段階と前提（level・requires）
+
+トップの「どこから読むか」の図と、各ページの題名の下の帯（段階・前提・この先）は、frontmatter の `level` と `requires` から生成する（`src/site/pathway.ts`）。図を手で描き足す作業は無い。
+
+段階は学年ではなく、**ページを読むのに使う道具** で決める。
+
+| level | 名前 | 目安 |
+| --- | --- | --- |
+| 0 | 式なしで見る | 時空図や動きだけで分かる。本文に式が無くても読める |
+| 1 | 微積分とフーリエ級数で読める | 平面波・分散関係・保存量の計算くらいまで |
+| 2 | フーリエ変換と Lᵖ ノルムを使う | 解をフーリエ変換で表す、Lᵖ ノルムで大きさや誤差を比べる |
+| 3 | 関数空間での評価を使う | Sobolev 空間などでの評価で、大域解・散乱・爆発を判定する（しきい値の定理など） |
+
+- `requires` には **直接の前提だけ** を書く（前提の前提は書かない。図ではたどれる）。前提は「先に読んでおくと、このページの説明がそのまま分かる」ページ。
+- 前提の段階は自分の段階以下にする（同じ段階の前提はよい）。
+- 段階と前提は編集上の判断なので、PR の本文に書いて公開後レビューで直せるようにする。
+
+`tests/conventions.test.ts` が確かめること: `level` は 0〜3 の整数で必須、`requires` は slug の並びで重複しない、前提は実在するページで自分自身ではない、前提の段階が自分以下、前提をたどって循環しない（`pathwayErrors`）。
+
 ## 4. verify.test.ts（必須）
 
 **数値の不具合を「現象」として載せない**ための検証。次の 3 種類のうち **少なくとも 1 つ** を必ず含める。テスト名の先頭に種類の付箋を付ける。
@@ -98,7 +119,7 @@ verification:           # 「この計算の検証」欄。verify.test.ts のテ
 - 閾値は実測値に余裕を持たせて決め、実測値は `console.info` で出す（`npx vitest run --reporter=verbose` で見える）。`index.mdx` の `verification` にも実測値を書く。
 - `index.mdx` の `verification` に書いた `kind` ごとに、対応する付箋のテストを置く（`tests/conventions.test.ts` が確かめる）。
 
-`tests/conventions.test.ts` は次も確かめる: 3 ファイルがそろっている（`sim.ts` は `precompute.ts` で代えてよい）、slug の形式、frontmatter がスキーマ（`src/lib/frontmatter.ts`。preprint、equations・tags の語彙を含む）に合う、`sim.ts` があればその既定値で `setup` でき `tEnd` が `dt` の整数倍で n が 2 のべき。
+`tests/conventions.test.ts` は次も確かめる: 3 ファイルがそろっている（`sim.ts` は `precompute.ts` で代えてよい）、slug の形式、frontmatter がスキーマ（`src/lib/frontmatter.ts` と `src/site/pageSchema.ts`。preprint、equations・tags の語彙、level・requires を含む）に合う、道筋の規則（「段階と前提」）を守る、`sim.ts` があればその既定値で `setup` でき `tEnd` が `dt` の整数倍で n が 2 のべき。
 
 ## 5. 新しい方程式・solver が要るとき
 
@@ -127,7 +148,7 @@ verification:           # 「この計算の検証」欄。verify.test.ts のテ
 - 事前計算だけのページ: `src/viz/thumbnails.ts` の `PRECOMPUTED` に slug ごとの描き方（事前計算の結果を読んで RGB を返す関数）を足す。足さないと、サムネイルの代わりに方程式を台に載せた札が出る。手元で確かめるときは、事前計算の結果を `public/precomputed/<slug>/` に置いてからビルドする（CI では `npm run precompute -- sync` が置く）。
 - 描き方（カラーマップ・明るさの基準）は全ページ共通で、ページごとには変えない。明るさの基準は最大値ではなく 99.5% 分位点と最大値の 3/4 の大きいほう（尖った少数の点で全体が暗くならないように）。
 - 現象ページのシミュレーションにも、再生中に時空図の帯が積み上がる（`src/components/SpacetimeStrip.tsx`。既定は |u| の単色で、位相の色は読み手が入れたときだけ出る）。帯から過去の時刻へ戻る機能、保存量のずれのグラフ、PNG・CSV の保存も、Worker が返すコマと `stats` を使うだけなので、`sim.ts` に足すものはない。
-- 一覧の絞り込みのチップと、現象ページの末尾の「同じ方程式・同じタグのページ」は、frontmatter の `equations`・`tags` から自動で作られる（`src/site/filter.ts`）。
+- 一覧の絞り込みのチップと、現象ページの末尾の「同じ方程式・同じタグのページ」は、frontmatter の `equations`・`tags` から自動で作られる（`src/site/filter.ts`）。トップの道筋の図と、現象ページの帯・「この先で使われるところ」は `level`・`requires` から作られる（`src/site/pathway.ts`）。
 
 ## 7. 確かめてから PR を出す
 

@@ -5,6 +5,8 @@ equation: i\,\partial_t u + \partial_x^2 u + 2|u|^2 u = 0, \qquad x \in \mathbb{
 published: 2026-11-27
 equations: [nls]
 tags: [soliton, collision, exact-solution]
+level: 2
+requires: [nls-soliton]
 verification:
   - kind: exact
     description: 既定のパラメータ（a₁ = 1.25, a₂ = 1, v₁ = 1, v₂ = −1, φ = 0）で、t = 40 の数値解と広田の 2 ソリトン解の相対 L² 誤差（複素数のまま比較）が 2e-3 未満（実測 8.49e-4）。パラメータの範囲の端 4 通り（a₁ = a₂ = 2, v = ±1.5／a₁ = a₂ = 0.75, v = ±0.25／a = (2, 0.75), v = (0.25, −1.5)／a = (0.75, 2), v = (1.5, −0.25)。φ もそれぞれ変える）では 2e-2 未満（実測 2.2e-5〜8.33e-3）。
