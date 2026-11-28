@@ -303,22 +303,27 @@ h3 {
   overflow: hidden;
 }
 
+/* 図（.hero-stage）と、振幅のつまみ（.hs-panel。広い画面では図の右下に重ねる） */
 .hero-figure {
   position: relative;
   margin: 0;
+}
+
+.hero-stage {
+  position: relative;
   aspect-ratio: 2 / 1;
   max-height: 78vh;
   width: 100%;
 }
 
-.hero-figure picture,
-.hero-figure img {
+.hero-stage picture,
+.hero-stage img {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-.hero-figure img {
+.hero-stage img {
   object-fit: fill;
   animation: hero-reveal 2.6s cubic-bezier(0.32, 0.02, 0.24, 1) both;
 }
@@ -359,7 +364,7 @@ h3 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-figure img,
+  .hero-stage img,
   .hero-cursor {
     animation: none;
   }
@@ -403,7 +408,7 @@ h3 {
 }
 
 @media (max-width: 47.99rem) {
-  .hero-figure {
+  .hero-stage {
     aspect-ratio: 4 / 5;
     max-height: none;
   }
@@ -1428,12 +1433,19 @@ h3 {
   margin-top: 40px;
 }
 
-/* ===== トップの図の案「広がる／まとまる」（HeroSpread.tsx。/drafts/hero/） ===== */
+/* ===== トップの図「広がる／まとまる」のつまみと曲線（HeroSpread.tsx） ===== */
 
+/* 振幅を動かしたあとに描き直す時空図。静止画の上に重ねる */
 .hs-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.hs-canvas[hidden] {
+  display: none;
 }
 
 /* 振幅のつまみと max|u| の曲線。広い画面では図の右下に重ね、狭い画面では図の下に置く */
@@ -1487,8 +1499,8 @@ h3 {
   height: auto;
 }
 
-.hs-chart figcaption {
-  margin-top: 2px;
+.hs-caption {
+  margin: 2px 0 0;
   font-size: var(--step--2);
   line-height: 1.6;
   color: var(--stage-dim);
@@ -1518,28 +1530,28 @@ h3 {
   stroke-width: 1.5;
 }
 
-.draft-notice {
-  margin-top: 20px;
-}
-
 @media (max-width: 47.99rem) {
-  .hero-spread .hero-figure {
+  /* 狭い画面: 図 → 題名 → つまみの順に縦に並べる */
+  .hero {
     display: flex;
     flex-direction: column;
-    aspect-ratio: auto;
   }
 
-  .hero-spread .hs-canvas {
-    aspect-ratio: 4 / 5;
-    height: auto;
+  .hero-figure {
+    display: contents;
+  }
+
+  .hero-text {
+    order: 1;
   }
 
   .hs-panel {
+    order: 2;
     position: static;
     width: auto;
-    margin: 0;
+    margin: 12px 0 0;
     border-width: 1px 0 0;
-    padding: 14px var(--gutter);
+    padding: 14px var(--gutter) 18px;
     background: var(--stage);
   }
 }

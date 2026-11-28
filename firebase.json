@@ -4,6 +4,13 @@
     "ignore": ["firebase.json", "**/.*"],
     "cleanUrls": true,
     "trailingSlash": true,
+    "redirects": [
+      {
+        "source": "/drafts/hero/",
+        "destination": "/",
+        "type": 301
+      }
+    ],
     "rewrites": [
       {
         "source": "/google68763e476baafb50.html",

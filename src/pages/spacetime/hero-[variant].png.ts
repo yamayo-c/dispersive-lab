@@ -1,10 +1,11 @@
 import type { APIRoute, GetStaticPaths } from "astro";
-import { HERO_VARIANTS, heroPngCached } from "../../viz/thumbnails";
+import { HERO_VIEWS, type HeroView } from "../../hero/view";
+import { heroPngCached } from "../../viz/thumbnails";
 
-/** トップの図 /spacetime/hero-wide.png・hero-tall.png（ビルド時に nls-two-soliton の solver を回して作る） */
-export const getStaticPaths = (() => Object.keys(HERO_VARIANTS).map((variant) => ({ params: { variant } }))) satisfies GetStaticPaths;
+/** トップの図の静止画 /spacetime/hero-wide.png・hero-tall.png（ビルド時に src/hero の計算を回して作る。src/viz/thumbnails.ts の heroPng） */
+export const getStaticPaths = (() => Object.keys(HERO_VIEWS).map((variant) => ({ params: { variant } }))) satisfies GetStaticPaths;
 
 export const GET: APIRoute = async ({ params }) => {
-  const png = await heroPngCached(params.variant as keyof typeof HERO_VARIANTS);
+  const png = await heroPngCached(params.variant as HeroView);
   return new Response(png, { headers: { "Content-Type": "image/png" } });
 };

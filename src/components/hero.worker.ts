@@ -3,7 +3,7 @@ import { heroSetup, runHero } from "../hero/run";
 import { spacetimeNorm } from "../viz/spacetime";
 
 /**
- * トップのヒーロー（案）の計算。振幅 A を受け取り、src/hero/run.ts の runHero で T_END まで回して、
+ * トップの図「広がる／まとまる」の計算。振幅 A を受け取り、src/hero/run.ts の runHero で T_END まで回して、
  * 時空図の RGBA と、行ごとの時刻・max|u| を返す（計算は検証テストと同じ関数）。
  */
 declare const self: DedicatedWorkerGlobalScope;
