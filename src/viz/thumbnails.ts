@@ -5,6 +5,9 @@ import { defaultParams, type SimDefinition } from "../lib/simulation";
 import { DOMAIN_LUT, LEVEL_STEPS, PHASE_STEPS, phaseIndex, STAGE } from "./colormap";
 import { encodePng } from "./png";
 import { runSpacetime } from "./runSpacetime";
+import { heroSetup, runHero } from "../hero/run";
+import { A_DEFAULT } from "../hero/sim";
+import { HERO_VIEWS, type HeroView } from "../hero/view";
 import { spacetimeNorm } from "./spacetime";
 
 /**
@@ -66,21 +69,17 @@ async function makeThumbnail(slug: string): Promise<Uint8Array<ArrayBuffer> | nu
   return rgb ? encodePng(rgb, THUMB_WIDTH, THUMB_HEIGHT) : null;
 }
 
-/** トップの図: nls-two-soliton の既定の設定の時空図（横長と、狭い画面用の縦長） */
-export const HERO_SLUG = "nls-two-soliton";
-export const HERO_VARIANTS = {
-  wide: { width: 1920, height: 960, xRange: [-40, 40] as const },
-  tall: { width: 800, height: 1000, xRange: [-16, 16] as const },
-};
-
-export async function heroPng(variant: keyof typeof HERO_VARIANTS): Promise<Uint8Array<ArrayBuffer>> {
-  const v = HERO_VARIANTS[variant];
-  const def = (await simLoader(HERO_SLUG)!()).default;
-  const setup = def.setup(defaultParams(def));
-  const st = runSpacetime(setup, v.width, v.height, v.xRange);
-  const rgb = new Uint8Array(v.width * v.height * 3);
-  st.paint(rgb, spacetimeNorm(st), 0, v.height - 1, 3, "magnitude");
-  return encodePng(rgb, v.width, v.height);
+/**
+ * トップの図「広がる／まとまる」の静止画（横長と、狭い画面用の縦長）。src/hero の既定の振幅で、
+ * ブラウザ（HeroSpread.tsx）と同じ計算（src/hero/run.ts）を最後まで回した時空図。
+ * JS が無いとき・読み込みの途中・振幅を動かす前は、これを見せる。
+ */
+export async function heroPng(variant: HeroView): Promise<Uint8Array<ArrayBuffer>> {
+  const v = HERO_VIEWS[variant];
+  const st = runHero(heroSetup(A_DEFAULT), v.image.height, { width: v.image.width, xRange: v.xRange }).spacetime!;
+  const rgb = new Uint8Array(v.image.width * v.image.height * 3);
+  st.paint(rgb, spacetimeNorm(st), 0, v.image.height - 1, 3, "magnitude");
+  return encodePng(rgb, v.image.width, v.image.height);
 }
 
 /* ---- 事前計算のページ ---- */
@@ -160,7 +159,7 @@ export async function thumbnailUrl(slug: string): Promise<string | null> {
 const heroCache = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
 
 /** トップの図の PNG（同じビルドの中では 1 回だけ計算する） */
-export function heroPngCached(variant: keyof typeof HERO_VARIANTS): Promise<Uint8Array<ArrayBuffer>> {
+export function heroPngCached(variant: HeroView): Promise<Uint8Array<ArrayBuffer>> {
   let p = heroCache.get(variant);
   if (!p) {
     p = heroPng(variant);
@@ -169,6 +168,6 @@ export function heroPngCached(variant: keyof typeof HERO_VARIANTS): Promise<Uint
   return p;
 }
 
-export async function heroUrl(variant: keyof typeof HERO_VARIANTS): Promise<string> {
+export async function heroUrl(variant: HeroView): Promise<string> {
   return `/spacetime/hero-${variant}.png?v=${version(await heroPngCached(variant))}`;
 }

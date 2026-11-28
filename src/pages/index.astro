@@ -6,11 +6,24 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { formatDate, newestFirst } from "../lib/frontmatter";
 import { EQUATION_IDS, EQUATIONS, TAG_IDS, TAGS } from "../lib/taxonomy";
 import { mapColumns } from "../site/pathway";
-import { HERO_SLUG, heroUrl, thumbnailUrl } from "../viz/thumbnails";
+import HeroSpread from "../components/HeroSpread";
+import { heroSetup, runHero } from "../hero/run";
+import { A_DEFAULT, CORE, KEEP_MIN, SLOPE_WINDOW, SPREAD_MAX, T_END } from "../hero/sim";
+import { HERO_VIEWS } from "../hero/view";
+import { heroUrl, thumbnailUrl } from "../viz/thumbnails";
 
 const entries = (await getCollection("phenomena")).sort(newestFirst);
-const heroEntry = entries.find((e) => e.id === HERO_SLUG);
-const heroEquation = heroEntry ? katex.renderToString(heroEntry.data.equation, { displayMode: true }) : "";
+// トップの図「広がる／まとまる」（src/hero）。主張の数値は src/hero/sim.ts の定数から出し、src/hero/verify.test.ts が確かめる
+const heroEquation = katex.renderToString(String.raw`i\,\partial_t u + \partial_x^2 u + 2|u|^2 u = 0,\qquad u(x,0) = A\,e^{-x^2/2}`, { displayMode: true });
+const [slopeFrom, slopeTo] = SLOPE_WINDOW;
+// 既定の振幅の max|u| の曲線（t = 0, 0.1, …, T_END）。ブラウザで描き直す前の曲線に使う
+const heroRun = runHero(heroSetup(A_DEFAULT), Math.round(T_END / 0.1) + 1);
+const heroSeries = { t: Array.from(heroRun.t, (v) => Number(v.toFixed(2))), sup: Array.from(heroRun.supNorm, (v) => Number(v.toPrecision(4))) };
+const [wx0, wx1] = HERO_VIEWS.wide.xRange;
+const [tx0, tx1] = HERO_VIEWS.tall.xRange;
+/** 注記の数（負号は U+2212） */
+const fmt = (v: number) => String(v).replace("-", "−");
+const heroAlt = `集束型の立方非線形 Schrödinger 方程式に、高さ ${A_DEFAULT} の Gauss 型の初期値を置いた時空図。横軸が位置 x、縦軸が時刻 t（下の 0 から上の ${T_END}）、明るさが |u|。中央に明るい帯が縦に残り、その左右へ薄い波が広がる。`;
 const tileEquation = (tex: string) => katex.renderToString(tex, { displayMode: true });
 const thumbs = new Map(await Promise.all(entries.map(async (e) => [e.id, await thumbnailUrl(e.id)] as const)));
 const hero = { wide: await heroUrl("wide"), tall: await heroUrl("tall") };
@@ -34,19 +47,7 @@ const columns = mapColumns(entries).map((col, i) => ({
 
 <BaseLayout>
   <section class="hero" aria-labelledby="hero-title">
-    <figure class="hero-figure">
-      <picture>
-        <source media="(max-width: 47.99rem)" srcset={hero.tall} />
-        <img
-          src={hero.wide}
-          width="1920"
-          height="960"
-          alt="非線形 Schrödinger 方程式の 2 つのソリトンが衝突する時空図。横軸が位置 x、縦軸が時刻 t（下から上）。2 本の明るい帯が中央で交わって X 字を描く。"
-          fetchpriority="high"
-        />
-      </picture>
-      <span class="hero-cursor" aria-hidden="true"></span>
-    </figure>
+    <HeroSpread client:load image={{ wide: hero.wide, tall: hero.tall, alt: heroAlt }} series={heroSeries} />
     <div class="hero-text">
       <h1 id="hero-title"><span class="nb">非線形分散型方程式の</span><span class="nb">数値実験</span></h1>
       <div class="hero-equation" set:html={heroEquation} />
@@ -57,8 +58,12 @@ const columns = mapColumns(entries).map((col, i) => ({
     <div class="lede">
       <p class="hero-note">
         <span class="bar-key" aria-hidden="true"></span>
-        上の図は <a href={`/phenomena/${HERO_SLUG}/`}>{heroEntry?.data.title ?? HERO_SLUG}</a> と同じ solver でビルドのたびに計算した時空図です。横が位置
-        <i class="mi">x</i>（−40 から 40）、縦が時刻 <i class="mi">t</i>（下の 0 から上の 40）、明るさが <span class="num">|<i class="mi">u</i>|</span>。
+        上の図は、集束型の立方非線形 Schrödinger 方程式に高さ <i class="mi">A</i> の Gauss 型の初期値を置いて計算した時空図です。
+        横が位置 <i class="mi">x</i>（{fmt(wx0)} から {fmt(wx1)}。狭い画面では {fmt(tx0)} から {fmt(tx1)}）、縦が時刻 <i class="mi">t</i>（下の 0 から上の {T_END}）、明るさが <span class="num">|<i class="mi">u</i>|</span>。
+        はじめは <i class="mi">A</i> = {A_DEFAULT} で、つまみを動かすとこのブラウザで計算し直します。
+        <i class="mi">A</i> を {SPREAD_MAX} 以下にすると波は広がり、高さ <span class="num">max|<i class="mi">u</i>|</span> は <i class="mi">t</i> = {slopeFrom} から {slopeTo} で <span class="num"><i class="mi">t</i><sup>−1/2</sup></span> とほぼ同じ割合で下がります。
+        {KEEP_MIN} 以上にすると、山は高さを保ったまま残り、質量のほとんどが中心の近く（|<i class="mi">x</i>| &lt; {CORE}）にとどまります（<a href="/phenomena/nls-soliton/">ソリトン</a>）。
+        <a href="https://github.com/yamayo-c/dispersive-lab/blob/main/src/hero/verify.test.ts">検証のテスト</a>
       </p>
 
       <div class="intro prose">

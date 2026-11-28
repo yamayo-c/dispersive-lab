@@ -2,7 +2,7 @@ import { defineSim } from "../lib/simulation";
 import { makeGrid } from "../solvers/grid";
 
 /**
- * トップのヒーロー「広がる／まとまる」の計算（案）。
+ * トップの図「広がる／まとまる」の計算。
  *
  * focusing 立方 NLS  i u_t + u_xx + 2|u|²u = 0（α = 1, κ = 2。nls-soliton などと同じ規約）に、
  * Gauss 型の初期値 u₀(x) = A e^{−x²/2} を置き、振幅 A だけを動かす。

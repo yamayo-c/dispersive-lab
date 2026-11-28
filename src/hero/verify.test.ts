@@ -1,5 +1,5 @@
 /**
- * トップのヒーロー「広がる／まとまる」（案）の検証。画面の文の主張（src/hero/sim.ts の SPREAD_MAX・KEEP_MIN）を、
+ * トップの図「広がる／まとまる」の検証。画面の文の主張（src/hero/sim.ts の SPREAD_MAX・KEEP_MIN）を、
  * ブラウザと同じ計算（src/hero/run.ts の runHero）で確かめる。
  */
 import { describe, expect, it } from "vitest";
