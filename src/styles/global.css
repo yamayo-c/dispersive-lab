@@ -126,6 +126,32 @@ a:hover {
   border-radius: 2px;
 }
 
+/* 本文へ移動（BaseLayout.astro）。ふだんは画面の外に置き、フォーカスしたときだけ左上に出す */
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 6px 12px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  font-family: var(--font-ui);
+  font-size: var(--step--1);
+  text-decoration: none;
+  transform: translateY(calc(-100% - 16px));
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/* スキップリンクで移ったとき、本文の全体に枠を出さない（次の Tab は本文の最初のリンクへ進む） */
+main:focus {
+  outline: none;
+}
+
 .container {
   max-width: var(--page-max);
   margin: 0 auto;
@@ -407,12 +433,8 @@ h3 {
   text-align: left;
 }
 
-@media (max-width: 47.99rem) {
-  .hero-stage {
-    aspect-ratio: 4 / 5;
-    max-height: none;
-  }
-
+/* 60rem 未満: 題名とつまみを図に重ねず、図の下に置く（768 前後で重ねると、題名・式・つまみが図の上で窮屈になる） */
+@media (max-width: 59.99rem) {
   .hero-text {
     position: static;
     transform: none;
@@ -421,7 +443,16 @@ h3 {
   }
 }
 
-/* 図の下: 左の列（約 2/3）にサイトの紹介文、右の列（約 1/3）に図の注記。幅の狭い画面では 1 列で 注記 → 紹介文 */
+/* 48rem 未満: 図も縦長（4:5）にする。HeroSpread.tsx は NARROW_QUERY（src/hero/view.ts）で縦長の画像に切り替える */
+@media (max-width: 47.99rem) {
+  .hero-stage {
+    aspect-ratio: 4 / 5;
+    max-height: none;
+  }
+}
+
+/* 図の下: 左の列（約 2/3）にサイトの紹介文、右の列（約 1/3）に図の注記。60rem 未満では 1 列で 注記 → 紹介文
+   （768 で 2 列にすると、注記の列が幅 200px ほどの細い柱になる） */
 .lede {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -430,6 +461,12 @@ h3 {
 }
 
 @media (min-width: 48rem) {
+  .lede {
+    margin-top: 32px;
+  }
+}
+
+@media (min-width: 60rem) {
   .lede {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     column-gap: var(--lede-gap);
@@ -517,6 +554,11 @@ h3 {
   object-fit: fill;
 }
 
+/* サムネイルが無いときの代わりの式。文字の大きさを枠の幅に合わせ（cqi）、それでも長い式は枠の中で横に流せる */
+.plate-figure:has(.tile-equation) {
+  container-type: inline-size;
+}
+
 .plate-figure .tile-equation {
   position: absolute;
   inset: 0;
@@ -524,6 +566,12 @@ h3 {
   place-items: center;
   color: var(--stage-ink);
   padding: 16px;
+  font-size: clamp(0.75rem, 3.6cqi, var(--step-1));
+}
+
+.plate-figure .tile-equation .katex-display {
+  max-width: 100%;
+  margin: 0;
 }
 
 .plate-meta {
@@ -1257,12 +1305,19 @@ h3 {
   color: var(--graphite);
 }
 
-/* ダークモードではページと台の明るさが近いので、台の縁を細い罫で示す */
+/* ダークモードではページと台の明るさが近いので、台の縁を細い罫で示す（ステージの色は PNG に焼き込んだ STAGE と同じなので変えない）。
+   ページの幅いっぱいのトップの図は上下の罫、一覧のサムネイルと関連ページの画像は四辺の罫 */
 @media (prefers-color-scheme: dark) {
   .stage,
   .sim-loading,
-  .pd svg {
-    box-shadow: 0 0 0 1px var(--rule);
+  .pd svg,
+  .plate-figure,
+  .related img {
+    box-shadow: 0 0 0 1px var(--rule-strong);
+  }
+
+  .hero {
+    border-block: 1px solid var(--rule-strong);
   }
 }
 
@@ -1718,7 +1773,7 @@ h3 {
   stroke-width: 1.5;
 }
 
-@media (max-width: 47.99rem) {
+@media (max-width: 59.99rem) {
   /* 狭い画面: 図 → 題名 → つまみの順に縦に並べる */
   .hero {
     display: flex;
@@ -1741,6 +1796,35 @@ h3 {
     border-width: 1px 0 0;
     padding: 14px var(--gutter) 18px;
     background: var(--stage);
+  }
+}
+
+/* 48〜60rem（タブレット）: 横長の図の下で、題名（左）とつまみ（右）を並べる */
+@media (min-width: 48rem) and (max-width: 59.99rem) {
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 16.5rem;
+    column-gap: 32px;
+    padding-bottom: 24px;
+  }
+
+  .hero-stage {
+    grid-column: 1 / -1;
+  }
+
+  .hero-text {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 24px 0 0 var(--gutter);
+  }
+
+  .hs-panel {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
+    margin: 24px var(--gutter) 0 0;
+    border-width: 1px;
+    padding: 12px 14px 10px;
   }
 }
 
