@@ -44,7 +44,7 @@ frontmatter（スキーマは `src/lib/frontmatter.ts` に、道筋の項目 `le
 title: ページの題名
 summary: 一覧に出す 1〜2 文の説明
 equation: i\,\partial_t u + \partial_x^2 u = 0   # KaTeX の display 数式。$$ は付けない
-published: 2026-11-23   # 公開日。PR を出す日（日本時間）。一覧はこの新しい順に並ぶ
+published: 2026-11-23   # 公開日。PR を出す日（日本時間）。一覧の「新しい順」と新着（「新」の印）はこの日付で決まる
 equations: [linear-schrodinger]   # 扱う方程式。1 つ以上。src/lib/taxonomy.ts の EQUATIONS のキー
 tags: [dispersion, exact-solution]  # 現象・概念。src/lib/taxonomy.ts の TAGS のキー（下の「分類の語彙」）
 level: 2                # 段階 0〜3（下の「段階と前提」）
@@ -101,7 +101,8 @@ verification:           # 「この計算の検証」欄。verify.test.ts のテ
 
 - `requires` には **直接の前提だけ** を書く（前提の前提は書かない。図ではたどれる）。前提は「先に読んでおくと、このページの説明がそのまま分かる」ページ。
 - 前提の段階は自分の段階以下にする（同じ段階の前提はよい）。
-- 図の段（線形の方程式／非線形の方程式）は、`equations` が線形 Schrödinger だけなら線形になる。Airy（線形化した KdV）や線形 Klein–Gordon のように、`equations` には非線形の方程式の名前を付けるが中身は線形の方程式だけを扱うページは、`linear: true` を書いて線形の段に置く。
+- 前提の無いページは入口として、図で「ここから」の印が付く。トップの一覧の「段階順」も、段階 → 同じ段階の中で前提が先、の順に並ぶ。
+- 図の段（線形の方程式／非線形の方程式）は、`equations` が線形 Schrödinger だけなら線形になる（段階 0 は段に分けない）。Airy（線形化した KdV）や線形 Klein–Gordon のように、`equations` には非線形の方程式の名前を付けるが中身は線形の方程式だけを扱うページは、`linear: true` を書いて線形の段に置く。
 - 段階と前提は編集上の判断なので、PR の本文に書いて公開後レビューで直せるようにする。
 
 `tests/conventions.test.ts` が確かめること: `level` は 0〜3 の整数で必須、`requires` は slug の並びで重複しない、前提は実在するページで自分自身ではない、前提の段階が自分以下、前提をたどって循環しない（`pathwayErrors`）。

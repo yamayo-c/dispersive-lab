@@ -540,7 +540,7 @@ h3 {
   margin-right: auto;
 }
 
-.plate h3 {
+.plate h4 {
   font-family: var(--font-text);
   font-weight: 600;
   font-size: var(--step-2);
@@ -548,7 +548,7 @@ h3 {
   margin: 6px 0 6px;
 }
 
-.plate:hover h3 {
+.plate:hover h4 {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.22em;
@@ -1356,6 +1356,146 @@ h3 {
   display: none;
 }
 
+/* 一覧の段階順の見出し（段階ごとの区切り） */
+.plate-group + .plate-group {
+  margin-top: 64px;
+}
+
+.plate-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.9em;
+  margin: 0 0 20px;
+  font-family: var(--font-text);
+  font-weight: 600;
+  font-size: var(--step-1);
+  line-height: 1.6;
+}
+
+.plate-group-n {
+  font-family: var(--font-ui);
+  font-weight: 400;
+  font-size: var(--step--1);
+  color: var(--graphite);
+}
+
+.plate-groups[hidden],
+.plate-group[hidden],
+.plates[hidden],
+.news[hidden],
+.badge[hidden] {
+  display: none;
+}
+
+/* 段階と前提（一覧は狭い画面で道筋の図の代わりになるので、どの幅でも出す） */
+.plate p.plate-path {
+  margin-top: 8px;
+  font-family: var(--font-ui);
+  font-size: var(--step--2);
+  line-height: 1.6;
+}
+
+.plate-path-level {
+  margin-right: 0.8em;
+  color: var(--ink);
+}
+
+/* 「新」の印: 墨の文字。色は足さない */
+.badge-new {
+  border-color: var(--ink);
+  color: var(--ink);
+  vertical-align: 0.2em;
+}
+
+/* 読み上げだけに出す文字 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 紹介文の下の 1 行の新着 */
+.news {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  margin: 40px 0 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--font-ui);
+  font-size: var(--step--1);
+  line-height: 1.7;
+}
+
+.news-key {
+  font-weight: 500;
+}
+
+.news-item a {
+  color: var(--ink);
+}
+
+.news-item time {
+  color: var(--graphite);
+  white-space: nowrap;
+}
+
+.news-more {
+  margin-left: auto;
+  color: var(--graphite);
+}
+
+.news-more:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 40rem) {
+  .news-more {
+    margin-left: 0;
+  }
+}
+
+/* 並べ方（段階順／新しい順）の切り替え */
+.seg {
+  display: inline-flex;
+}
+
+.seg-btn {
+  font: inherit;
+  padding: 3px 14px;
+  border: 1px solid var(--rule-strong);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.seg-btn:first-child {
+  border-radius: 999px 0 0 999px;
+}
+
+.seg-btn:last-child {
+  border-radius: 0 999px 999px 0;
+  margin-left: -1px;
+}
+
+.seg-btn:hover {
+  border-color: var(--ink);
+  position: relative;
+}
+
+.seg-btn[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+  position: relative;
+}
+
 /* 現象ページ: 方程式とタグは絞り込んだ一覧へのリンク */
 .ph-meta a {
   color: var(--graphite);
@@ -1603,110 +1743,22 @@ h3 {
   color: var(--ink);
 }
 
-/* トップの道筋の図。狭い画面では段階ごとの縦の並びで、線は引かない */
-.path-map {
-  position: relative;
-}
-
-.path-edges {
+/* トップの道筋の図。広い画面だけで出す（狭い画面では一覧の段階順が代わりになる）。札は題名だけの小さな札 */
+.pathway {
   display: none;
-}
-
-.path-level {
-  margin: 32px 0 8px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--rule-strong);
-  font-family: var(--font-text);
-  font-weight: 600;
-  font-size: var(--step-1);
-  line-height: 1.6;
-}
-
-.path-col:first-child .path-level {
-  margin-top: 0;
-}
-
-.path-level-n {
-  display: block;
-  font-family: var(--font-ui);
-  font-weight: 400;
-  font-size: var(--step--1);
-  color: var(--graphite);
-}
-
-.path-row-label {
-  display: none;
-}
-
-.path-sub {
-  margin: 12px 0 8px;
-  font-family: var(--font-ui);
-  font-size: var(--step--2);
-  color: var(--graphite);
-}
-
-.path-cell ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.path-node {
-  position: relative;
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-  padding: 9px;
-  border: 1px solid var(--rule-strong);
-  border-radius: 2px;
-  background: var(--paper);
-  text-decoration: none;
-  transition: opacity 120ms, border-color 120ms;
-}
-
-.path-node img,
-.path-thumb {
-  display: block;
-  width: 96px;
-  height: 72px;
-  background: var(--stage);
-  border-radius: 2px;
-}
-
-.path-title {
-  display: block;
-  font-size: var(--step-0);
-  line-height: 1.55;
-}
-
-.path-pre {
-  display: block;
-  margin-top: 2px;
-  font-family: var(--font-ui);
-  font-size: var(--step--2);
-  line-height: 1.6;
-  color: var(--graphite);
-}
-
-.path-node:hover,
-.path-node.is-active {
-  border-color: var(--ink);
-}
-
-.path-node.is-dim {
-  opacity: 0.3;
 }
 
 @media (min-width: 60rem) {
-  /* 列 = 段階、段 = 線形／非線形。.path-col は並びを保つための入れ物で、格子には加わらない */
+  .pathway {
+    display: block;
+  }
+
+  /* 列 = 段階、段 = 線形／非線形（段階 0 は分けない）。.path-col は並びを保つための入れ物で、格子には加わらない */
   .path-map {
+    position: relative;
     display: grid;
     grid-template-columns: repeat(var(--path-cols), minmax(0, 1fr));
-    column-gap: 72px;
+    column-gap: 56px;
   }
 
   .path-col {
@@ -1716,15 +1768,23 @@ h3 {
   .path-level {
     grid-row: 1;
     margin: 0 0 4px;
-    border-bottom: 0;
-    padding-bottom: 0;
+    font-family: var(--font-text);
+    font-weight: 600;
+    font-size: var(--step-0);
+    line-height: 1.6;
+  }
+
+  .path-level-n {
+    display: block;
+    font-family: var(--font-ui);
+    font-weight: 400;
+    font-size: var(--step--2);
+    color: var(--graphite);
   }
 
   .path-row-label {
-    display: block;
-    grid-column: 1 / -1;
-    margin: 8px 0 14px;
-    padding-top: 8px;
+    margin: 6px 0 14px;
+    padding-top: 6px;
     border-top: 1px solid var(--rule-strong);
     font-family: var(--font-ui);
     font-size: var(--step--2);
@@ -1732,22 +1792,109 @@ h3 {
   }
 
   .path-row-label + .path-row-label {
-    margin-top: 32px;
+    margin-top: 24px;
     border-top-color: var(--rule);
   }
 
-  .path-sub {
-    display: none;
+  /* 札は線より手前（線が札の下をくぐる） */
+  .path-cell {
+    position: relative;
+    z-index: 1;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
 
-  /* 線の内容は札の「前提:」と同じなので、線を引く画面では文を読み上げ用だけにする */
+  /* 段に分けない列（段階 0）: 2 つの段の真ん中の高さに置く */
+  .path-cell.is-whole {
+    align-self: center;
+    padding-top: 22px;
+  }
+
+  .path-node {
+    position: relative;
+    display: block;
+    padding: 6px 10px 7px;
+    border: 1px solid var(--rule-strong);
+    border-radius: 2px;
+    background: var(--paper);
+    color: var(--ink);
+    text-decoration: none;
+    transition: opacity 120ms, border-color 120ms, box-shadow 120ms;
+  }
+
+  .path-title {
+    display: block;
+    font-size: var(--step--1);
+    line-height: 1.55;
+  }
+
+  /* 枠の上の辺に載せる小さな文字（入口の印と、選んだ札との関係）。札の高さを変えないので線を引き直さずに済む */
+  .path-start,
+  .path-node[data-rel]::after {
+    position: absolute;
+    top: -0.8em;
+    padding: 0 4px;
+    background: var(--paper);
+    font-family: var(--font-ui);
+    font-size: var(--step--2);
+    line-height: 1.5;
+    color: var(--ink);
+  }
+
+  /* 入口の印は墨の地に紙の文字（色は足さない） */
+  .path-start {
+    left: 6px;
+    padding: 0 6px;
+    border-radius: 2px;
+    background: var(--ink);
+    color: var(--paper);
+    font-weight: 500;
+  }
+
+  .path-node[data-rel]::after {
+    right: 6px;
+    color: var(--graphite);
+  }
+
+  .path-node[data-rel="pre"]::after {
+    content: "前提";
+  }
+
+  .path-node[data-rel="next"]::after {
+    content: "この先";
+  }
+
+  /* 線を引いたときは、線と同じ内容の「前提:」の文を読み上げ用だけにする。JS が無いときは文で見せる */
   .path-pre {
+    display: block;
+    margin-top: 2px;
+    font-family: var(--font-ui);
+    font-size: var(--step--2);
+    line-height: 1.5;
+    color: var(--graphite);
+  }
+
+  .has-edges .path-pre {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  .path-node:hover,
+  .path-node.is-active {
+    border-color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+
+  .path-node.is-dim {
+    opacity: 0.25;
   }
 
   .path-edges {
@@ -1763,7 +1910,7 @@ h3 {
   .path-edges path {
     fill: none;
     stroke: var(--graphite);
-    stroke-width: 1.25;
+    stroke-width: 1.1;
     transition: opacity 120ms;
   }
 
@@ -1772,14 +1919,17 @@ h3 {
     stroke: none;
   }
 
-  .path-edges path.is-dim {
-    opacity: 0.15;
+  .path-edges marker.is-on path {
+    fill: var(--ink);
   }
 
-  /* 札は線より手前（線が札の下をくぐる） */
-  .path-cell {
-    position: relative;
-    z-index: 1;
+  .path-edges path.is-on {
+    stroke: var(--ink);
+    stroke-width: 1.6;
+  }
+
+  .path-edges path.is-dim {
+    opacity: 0.1;
   }
 }
 
