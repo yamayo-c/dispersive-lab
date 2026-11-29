@@ -248,3 +248,53 @@ export function nlsTwoSolitonShifts(a1: number, a2: number, v1: number, v2: numb
   const r = Math.log((delta ** 2 + (a1 + a2) ** 2) / (delta ** 2 + (a1 - a2) ** 2));
   return { fast: r / a1, slow: -r / a2 };
 }
+
+/**
+ * sine-Gordon 方程式 u_tt − u_xx + sin u = 0（src/solvers/sineGordon.ts と同じ規約）の厳密解。
+ * どれも u = 4 arctan F の形で、u_t = 4 F_t / (1 + F²)。[u, u_t] を返す。γ = 1/√(1 − v²)。
+ * 出典: J. K. Perring, T. H. R. Skyrme, Nucl. Phys. 31 (1962) 550–555。
+ * 広田良吾『直接法によるソリトンの数理』§1-6 (ii)（双線形形式からの導出）。
+ */
+function sgFrom(f: number, ft: number): readonly [number, number] {
+  return [4 * Math.atan(f), (4 * ft) / (1 + f * f)];
+}
+
+/** キンク u = 4 arctan e^{γ(x − x₀ − vt)}（u は −∞ で 0、+∞ で 2π）。エネルギー 8γ */
+export function sgKink(v: number, x0: number, x: number, t: number): readonly [number, number] {
+  const g = 1 / Math.sqrt(1 - v * v);
+  const f = Math.exp(g * (x - x0 - v * t));
+  return sgFrom(f, -g * v * f);
+}
+
+/**
+ * キンクと反キンクの衝突（Perring–Skyrme）: F = sinh(γvt) / (v cosh γx)。
+ * t < 0 で u ∈ (−2π, 0]、t > 0 で u ∈ [0, 2π) になり、2 つは t = 0 に原点ですれ違う。エネルギー 16γ。
+ */
+export function sgKinkAntikink(v: number, x: number, t: number): readonly [number, number] {
+  const g = 1 / Math.sqrt(1 - v * v);
+  const ch = Math.cosh(g * x);
+  return sgFrom(Math.sinh(g * v * t) / (v * ch), (g * Math.cosh(g * v * t)) / ch);
+}
+
+/**
+ * キンクとキンクの衝突: F = v sinh(γx) / cosh(γvt)。4 arctan F は −2π → 2π なので 2π を足して 0 → 4π にする。
+ * 2 つのキンクは t = 0 に x = ±arsinh(1/v)/γ まで近づき、はね返る。エネルギー 16γ。
+ */
+export function sgKinkKink(v: number, x: number, t: number): readonly [number, number] {
+  const g = 1 / Math.sqrt(1 - v * v);
+  const ct = Math.cosh(g * v * t);
+  const f = (v * Math.sinh(g * x)) / ct;
+  const ft = -(g * v * v * Math.sinh(g * x) * Math.sinh(g * v * t)) / (ct * ct);
+  const [u, ut] = sgFrom(f, ft);
+  return [u + 2 * Math.PI, ut];
+}
+
+/**
+ * ブリーザー（0 < ω < 1）: F = (√(1 − ω²)/ω) sin(ωt) / cosh(√(1 − ω²) x)。
+ * 周期 2π/ω で振動し続ける局在解。t = 0 で u ≡ 0。エネルギー 16√(1 − ω²)。
+ */
+export function sgBreather(omega: number, x: number, t: number): readonly [number, number] {
+  const s = Math.sqrt(1 - omega * omega);
+  const ch = Math.cosh(s * x);
+  return sgFrom(((s / omega) * Math.sin(omega * t)) / ch, (s * Math.cos(omega * t)) / ch);
+}

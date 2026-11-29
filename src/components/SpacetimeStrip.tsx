@@ -21,6 +21,8 @@ interface Props {
   /** 縦軸 t の範囲（下端 = 計算を始めた時刻、上端 = tEnd） */
   tRange: readonly [number, number];
   real: boolean;
+  /** 実数の場の明るさを |u| にする（省略時は u） */
+  absBrightness?: boolean;
   /** 明るさの基準 */
   norm: number;
   /** 複素数の場の色（位相を色相で見せるか、|u| だけか） */
@@ -49,7 +51,7 @@ const MARGIN = { ...PLOT_MARGIN, top: 4, bottom: 30 };
  * 計算済みの範囲をクリック・ドラッグ（またはフォーカスして ↑↓）すると、その時刻のコマを表示する（onSeek）。
  */
 export default function SpacetimeStrip(props: Props) {
-  const { x, xRange, tRange, real, norm, colorMode, live, viewT, resetKey, onSeek, onProbe, canvasRef: outerRef, ariaLabel } = props;
+  const { x, xRange, tRange, real, absBrightness, norm, colorMode, live, viewT, resetKey, onSeek, onProbe, canvasRef: outerRef, ariaLabel } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sizeRef = useRef({ w: 0, h: 0 });
   const bufRef = useRef<{ st: Spacetime; image: ImageData; off: HTMLCanvasElement; key: number; mode: ColorMode } | null>(null);
@@ -63,7 +65,7 @@ export default function SpacetimeStrip(props: Props) {
 
   // 初期化し直したら履歴を作り直す
   if (!bufRef.current || bufRef.current.key !== resetKey) {
-    const st = new Spacetime({ width: COLS, height: ROWS, grid: { x0: x[0]!, dx, n }, xRange: range, tRange, real });
+    const st = new Spacetime({ width: COLS, height: ROWS, grid: { x0: x[0]!, dx, n }, xRange: range, tRange, real, absBrightness });
     const off = document.createElement("canvas");
     off.width = COLS;
     off.height = ROWS;

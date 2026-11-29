@@ -2,6 +2,7 @@ import { gridPoints, sampleField, type ComplexField, type Grid1D } from "../solv
 import { KdvSolver } from "../solvers/kdv";
 import { LinearDispersive } from "../solvers/linear";
 import { SchrodingerSplitStep, type SchrodingerEquation } from "../solvers/schrodinger";
+import { SineGordonSolver } from "../solvers/sineGordon";
 
 /**
  * 現象ページの sim.ts が default export する「シミュレーションの定義」。
@@ -123,8 +124,35 @@ export interface LinearSetup {
   showRe?: boolean;
 }
 
+/**
+ * sine-Gordon 方程式 u_tt − u_xx + sin u = 0（u は実数値）を Fourier スペクトル法 + 4 次の分割法で解く計算の設定。
+ * src/solvers/sineGordon.ts の SineGordonSolver。状態は (u, u_t)。
+ */
+export interface SineGordonSetup {
+  kind: "sine-gordon";
+  grid: Grid1D;
+  /** 区間の端から端までの u の増え方 ÷ 2π（キンク 1 個で 1、キンク 2 個で 2。省略時は 0） */
+  winding?: number;
+  /** 時間刻み */
+  dt: number;
+  /** 描画 1 回あたりに進めるステップ数 */
+  stepsPerFrame: number;
+  /** 計算を始める時刻（省略時は 0） */
+  tStart?: number;
+  /** ここまで進めたら止める時刻（tEnd − tStart を dt の整数倍にする） */
+  tEnd: number;
+  /** 初期値 [u(x, tStart), u_t(x, tStart)] */
+  initial: (x: number) => readonly [number, number];
+  /** 厳密解がある場合 u(x, t)。描画に重ね、誤差を表示する */
+  exact?: (x: number, t: number) => number;
+  /** 時刻 t でグラフに重ねる縦線の印（任意） */
+  markers?: (t: number) => readonly Marker[];
+  /** 縦軸の表示範囲（省略時は初期値の最大値から決める） */
+  yRange?: readonly [number, number];
+}
+
 /** 方程式の種類が増えたらここに union で足す */
-export type SimSetup = SchrodingerSetup | KdvSetup | LinearSetup;
+export type SimSetup = SchrodingerSetup | KdvSetup | LinearSetup | SineGordonSetup;
 
 /** 時間発展の solver に共通の操作 */
 export interface SimSolver {
@@ -173,9 +201,9 @@ export function paramsToQuery(def: SimDefinition<SimSetup>, values: ParamValues,
   return q;
 }
 
-/** 実数の場として描くか（KdV と、Re u を描く線形の設定） */
+/** 実数の場として描くか（KdV・sine-Gordon と、Re u を描く線形の設定） */
 export function isRealView(setup: SimSetup): boolean {
-  return setup.kind === "kdv" || (setup.kind === "linear" && setup.view === "re");
+  return setup.kind === "kdv" || setup.kind === "sine-gordon" || (setup.kind === "linear" && setup.view === "re");
 }
 
 /** 画面に出す場の名前（実数の場として描くときの縦軸・凡例。複素数の場では "u"） */
@@ -185,12 +213,12 @@ export function fieldLabel(setup: SimSetup): string {
 
 /** 横軸の表示範囲（設定に無ければ undefined = 区間全体） */
 export function viewRange(setup: SimSetup): readonly [number, number] | undefined {
-  return setup.kind === "kdv" ? undefined : setup.xRange;
+  return setup.kind === "kdv" || setup.kind === "sine-gordon" ? undefined : setup.xRange;
 }
 
-/** 計算を始める時刻（KdV の設定で tStart を与えたときだけ 0 以外） */
+/** 計算を始める時刻（KdV・sine-Gordon の設定で tStart を与えたときだけ 0 以外） */
 export function startTime(setup: SimSetup): number {
-  return setup.kind === "kdv" ? (setup.tStart ?? 0) : 0;
+  return setup.kind === "kdv" || setup.kind === "sine-gordon" ? (setup.tStart ?? 0) : 0;
 }
 
 /** tStart から tEnd まで進むのに必要なステップ数。tEnd − tStart が dt の整数倍でなければ例外 */
@@ -207,8 +235,22 @@ export function totalSteps(setup: SimSetup): number {
 export function createSolver(setup: SchrodingerSetup): SchrodingerSplitStep;
 export function createSolver(setup: KdvSetup): KdvSolver;
 export function createSolver(setup: LinearSetup): LinearDispersive;
-export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive;
-export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive {
+export function createSolver(setup: SineGordonSetup): SineGordonSolver;
+export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver;
+export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver {
+  if (setup.kind === "sine-gordon") {
+    const solver = new SineGordonSolver(setup.grid, setup.dt, setup.winding ?? 0);
+    const x = gridPoints(setup.grid);
+    const u = new Float64Array(setup.grid.n);
+    const ut = new Float64Array(setup.grid.n);
+    for (let j = 0; j < setup.grid.n; j++) {
+      const [a, b] = setup.initial(x[j]!);
+      u[j] = a;
+      ut[j] = b;
+    }
+    solver.setState(u, ut, startTime(setup));
+    return solver;
+  }
   if (setup.kind === "kdv") {
     const solver = new KdvSolver(setup.grid, setup.dt, { dealias: setup.dealias });
     solver.setState(sampleReal(setup.grid, setup.initial), startTime(setup));
@@ -231,7 +273,7 @@ export function sampleReal(grid: Grid1D, f: (x: number) => number): Float64Array
 
 /** 厳密解を時刻 t で標本化する（厳密解が無ければ undefined。実数値の方程式では虚部を 0 にする） */
 export function sampleExact(setup: SimSetup, t: number): ComplexField | undefined {
-  if (setup.kind === "kdv") {
+  if (setup.kind === "kdv" || setup.kind === "sine-gordon") {
     const exact = setup.exact;
     if (!exact) return undefined;
     return { re: sampleReal(setup.grid, (x) => exact(x, t)), im: new Float64Array(setup.grid.n) };
