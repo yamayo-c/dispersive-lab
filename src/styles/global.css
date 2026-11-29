@@ -723,6 +723,39 @@ h3 {
   text-align: left;
 }
 
+/* 段階 0（式なしで見る）: 方程式は「式で見る」にたたむ（PhenomenonLayout.astro） */
+.ph-equation-fold {
+  margin: 18px 0 0;
+}
+
+.ph-equation-fold > summary {
+  width: fit-content;
+  font-family: var(--font-ui);
+  font-size: var(--step--1);
+  font-weight: 500;
+  color: var(--graphite);
+  cursor: pointer;
+}
+
+.ph-equation-fold > summary:hover {
+  color: var(--ink);
+}
+
+.ph-equation-fold > .ph-equation {
+  margin-top: 10px;
+}
+
+/* タッチの的は 44px 以上 */
+@media (max-width: 60rem), (pointer: coarse) {
+  .ph-equation-fold {
+    margin-top: 6px;
+  }
+
+  .ph-equation-fold > summary {
+    padding: 11px 0;
+  }
+}
+
 .notice {
   max-width: var(--measure);
   margin: 16px 0 0;
@@ -742,6 +775,15 @@ h3 {
 
 .ph-body > .prose > h2:first-child {
   margin-top: 0;
+}
+
+/* 段階 0: 本文が題名のすぐあとに来て、ベンチは本文の最後の節（ベンチで確かめる）のあとに置く */
+.ph-body-first {
+  margin-top: 40px;
+}
+
+.ph-bench-after {
+  margin-top: 28px;
 }
 
 /* 計算の記録（検証） */
@@ -2053,7 +2095,8 @@ h3 {
   border-color: var(--stage-ink);
 }
 
-.stage :focus-visible {
+.stage :focus-visible,
+.stage-foot :focus-visible {
   outline-color: var(--stage-ink);
 }
 
@@ -2094,6 +2137,23 @@ h3 {
 .readouts {
   border-top: 0;
   padding-top: 4px;
+}
+
+/* simple のベンチ: ずれのグラフと読み出しを「計算の確かさ」にたたむ */
+.stage-foot-fold > summary {
+  width: fit-content;
+  padding: 8px 4px 0;
+  font-size: var(--step--2);
+  color: var(--stage-dim);
+  cursor: pointer;
+}
+
+.stage-foot-fold > summary:hover {
+  color: var(--stage-ink);
+}
+
+.stage-foot-fold[open] > summary {
+  margin-bottom: 6px;
 }
 
 .transport {
@@ -2323,6 +2383,10 @@ kbd {
 
   .bench-more > summary {
     padding: 11px 0;
+  }
+
+  .stage-foot-fold > summary {
+    padding: 11px 4px;
   }
 
   .param input[type="range"] {

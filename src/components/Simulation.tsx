@@ -13,6 +13,12 @@ import type { Frame, WorkerRequest, WorkerRequestBody, WorkerResponse } from "./
 interface Props {
   /** src/content/phenomena/<slug>/ の slug */
   slug: string;
+  /**
+   * 主な操作だけを見せる（段階 0「式なしで見る」のページ。src/site/pathway.ts の isFormulaFree）。
+   * 「表示と保存」は広い画面でもたたんで始め、保存量のずれのグラフと読み出しは「計算の確かさ」にたたむ。
+   * 線グラフの厳密解の破線は、表示の切り替えで入れたときだけ出す。
+   */
+  simple?: boolean;
 }
 
 interface Meta {
@@ -47,6 +53,7 @@ type Probe = { x: number; t: number; value: number; arg?: number } | null;
  * 現象ページのシミュレーション部品（ベンチ）。
  * 左のステージに線グラフ・時空図の帯、その下に保存量のずれのグラフと読み出しの数値、右のレールに操作を置く。
  * レールは使う頻度の順: 再生 → 速さ → やってみる → パラメータ → 表示と保存（たためる）。
+ * simple のときは、表示と保存・ずれのグラフと読み出しをたたんで始める（Props の simple）。
  * 狭い画面（NARROW）では縦に積み、ステージと再生の列を画面の上に留める（sticky）。ずれのグラフと読み出しはレールの下に回す。
  * 計算は Web Worker（sim.worker.ts）で行い、ここでは描画と操作だけをする（計算の中身は変えない）。
  * パラメータは URL のクエリに保存するので、URL を共有すれば同じ実験を再現できる。
@@ -54,7 +61,7 @@ type Probe = { x: number; t: number; value: number; arg?: number } | null;
  * キーボード: Space で再生と一時停止、→ で 1 コマ進める（入力欄やボタンにフォーカスがあるときは効かない）。
  * 時空図の帯はクリック・ドラッグ、またはフォーカスして ↑↓ で、計算済みの過去の時刻を表示できる。
  */
-export default function Simulation({ slug }: Props) {
+export default function Simulation({ slug, simple = false }: Props) {
   const [def, setDef] = useState<SimDefinition>();
   const [presets, setPresets] = useState<readonly Preset[]>([]);
   const [params, setParams] = useState<Record<string, number>>({});
@@ -62,14 +69,16 @@ export default function Simulation({ slug }: Props) {
   const [frame, setFrame] = useState<Frame>();
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string>();
-  const [show, setShow] = useState<Show>({ abs: true, re: false, im: false, exact: true, phase: false });
+  const [show, setShow] = useState<Show>({ abs: true, re: false, im: false, exact: !simple, phase: false });
   const [copied, setCopied] = useState(false);
   const [speed, setSpeed] = useState<number>(1);
   /** 履歴を見ている時刻（null なら最新のコマ） */
   const [viewT, setViewT] = useState<number | null>(null);
   const [probe, setProbe] = useState<Probe>(null);
-  /** 「表示と保存」を開いているか。広い画面では最初から開き、狭い画面ではたたんでおく */
-  const [moreOpen, setMoreOpen] = useState(() => !window.matchMedia(NARROW).matches);
+  /** 「表示と保存」を開いているか。広い画面では最初から開き、狭い画面と simple ではたたんでおく */
+  const [moreOpen, setMoreOpen] = useState(() => !simple && !window.matchMedia(NARROW).matches);
+  /** simple のとき、「計算の確かさ」（ずれのグラフと読み出し）を開いているか */
+  const [footOpen, setFootOpen] = useState(false);
 
   const workerRef = useRef<Worker>(null);
   const requestIdRef = useRef(0);
@@ -403,6 +412,44 @@ export default function Simulation({ slug }: Props) {
     download(new Blob([csv], { type: "text/csv" }), `${stem()}.csv`);
   };
 
+  /** ずれのグラフと読み出し（ステージの下の台） */
+  const gauges = (
+    <>
+      <div className="drift">
+        <p className="drift-title">保存量のずれと誤差（縦軸は対数）</p>
+        <div className="drift-chart">
+          <DriftChart
+            series={drift}
+            tRange={[meta.tStart, meta.tEnd]}
+            viewT={shown.t}
+            ariaLabel={`保存量のずれと厳密解との誤差の時間変化（縦軸は対数）。いまの値は下の表のとおり`}
+          />
+        </div>
+      </div>
+      <dl className="readouts">
+        {shown.stats.map((st, i) => (
+          <div key={st.label}>
+            <dt>
+              <span className="line-key" style={lineKey(i)} aria-hidden="true" />
+              {st.label}
+            </dt>
+            <dd>
+              <Sci value={st.value} />
+            </dd>
+          </div>
+        ))}
+        <div>
+          <dt>格子点数と時間刻み</dt>
+          <dd>
+            <span className="num">
+              <i className="mi">N</i> = {meta.n}, Δ<i className="mi">t</i> = {formatNum(meta.dt)}
+            </span>
+          </dd>
+        </div>
+      </dl>
+    </>
+  );
+
   return (
     <div className="bench">
       <div className="stage" ref={setStage}>
@@ -613,40 +660,14 @@ export default function Simulation({ slug }: Props) {
         </details>
       </div>
 
-      <div className="stage-foot">
-        <div className="drift">
-          <p className="drift-title">保存量のずれと誤差（縦軸は対数）</p>
-          <div className="drift-chart">
-            <DriftChart
-              series={drift}
-              tRange={[meta.tStart, meta.tEnd]}
-              viewT={shown.t}
-              ariaLabel={`保存量のずれと厳密解との誤差の時間変化（縦軸は対数）。いまの値は下の表のとおり`}
-            />
-          </div>
-        </div>
-        <dl className="readouts">
-          {shown.stats.map((st, i) => (
-            <div key={st.label}>
-              <dt>
-                <span className="line-key" style={lineKey(i)} aria-hidden="true" />
-                {st.label}
-              </dt>
-              <dd>
-                <Sci value={st.value} />
-              </dd>
-            </div>
-          ))}
-          <div>
-            <dt>格子点数と時間刻み</dt>
-            <dd>
-              <span className="num">
-                <i className="mi">N</i> = {meta.n}, Δ<i className="mi">t</i> = {formatNum(meta.dt)}
-              </span>
-            </dd>
-          </div>
-        </dl>
-      </div>
+      {simple ? (
+        <details className="stage-foot stage-foot-fold" open={footOpen} onToggle={(e) => setFootOpen(e.currentTarget.open)}>
+          <summary>計算の確かさ（保存量のずれと厳密解との誤差）</summary>
+          {footOpen && gauges}
+        </details>
+      ) : (
+        <div className="stage-foot">{gauges}</div>
+      )}
     </div>
   );
 }
