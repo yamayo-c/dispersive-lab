@@ -55,6 +55,8 @@ const pageTitle = title ? `${title} | ${SITE_NAME}` : SITE_NAME;
     </script>
   </head>
   <body>
+    <!-- キーボードで最初に止まる。フォーカスしたときだけ見える -->
+    <a class="skip-link" href="#main">本文へ移動</a>
     <header class="site-header">
       <div class="container">
         <a class="site-name" href="/"><span class="mark" aria-hidden="true"></span>{SITE_NAME}</a>
@@ -64,7 +66,7 @@ const pageTitle = title ? `${title} | ${SITE_NAME}` : SITE_NAME;
         </nav>
       </div>
     </header>
-    <main>
+    <main id="main" tabindex="-1">
       <slot />
     </main>
     <footer class="site-footer">
