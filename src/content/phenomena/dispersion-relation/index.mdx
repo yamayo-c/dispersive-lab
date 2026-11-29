@@ -6,7 +6,7 @@ published: 2026-11-29
 equations: [linear-schrodinger, kdv, nlkg]
 tags: [dispersion, exact-solution]
 level: 1
-requires: []
+requires: [reading-spacetime]
 linear: true
 verification:
   - kind: exact
@@ -52,7 +52,7 @@ Airy 方程式は KdV 方程式 $u_t + 6uu_x + u_{xxx} = 0$ の非線形項を�
 
 ### 波数によって速さが違う
 
-上のつまみで方程式と波数 $k$ を選ぶと、線グラフに $\mathrm{Re}\,u$ が、その下の時空図の帯に山の筋が描かれます。点線の印は $t = 0$ に $x = 0$ にあった山で、速さ $\omega/k$ で動かしています。
+上のつまみで方程式と波数 $k$ を選ぶと、線グラフに $\mathrm{Re}\,u$ が、その下の時空図の帯に山の筋が描かれます（時空図の読み方は [時空図の読み方](/phenomena/reading-spacetime/)。このページでは明るさが $\mathrm{Re}\,u$ で、斜めの筋 1 本が山 1 つの動きです）。点線の印は $t = 0$ に $x = 0$ にあった山で、速さ $\omega/k$ で動かしています。
 
 - **Schrödinger**: 山の速さは $k$。波数を倍にすると速さも倍になります（「やってみる」の「波数を半分に」）。
 - **Airy**: $\omega/k = -k^2 < 0$ なので、山は **左へ** 進みます。波数が大きいほど速く、$k = 3$ では速さ 9 です。
