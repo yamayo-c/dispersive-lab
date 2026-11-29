@@ -23,8 +23,12 @@ export type WorkerResponse =
       /** 横軸の表示範囲（省略時は区間全体） */
       xRange?: readonly [number, number];
       hasExact: boolean;
-      /** 実数値の方程式（KdV など）なら true。u そのものを描き、Re/Im/|u| の切り替えを出さない */
+      /** 実数値の方程式（KdV など）と、Re u を実数の場として描く設定なら true。その場そのものを描き、Re/Im/|u| の切り替えを出さない */
       real: boolean;
+      /** 実数の場として描くときの名前（"u" か "Re u"） */
+      fieldLabel: string;
+      /** 線グラフに最初から Re u も描く */
+      showRe: boolean;
       frame: Frame;
     }
   | { type: "frame"; requestId: number; frame: Frame }

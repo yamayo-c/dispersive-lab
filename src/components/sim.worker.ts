@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { kdvEnergy, kdvIntegral, kdvL2, mass, relativeDrift, schrodingerEnergy } from "../lib/conserved";
 import { relativeL2Error } from "../lib/norms";
-import { createSolver, sampleExact, totalSteps, type SimSetup, type SimSolver } from "../lib/simulation";
+import { createSolver, fieldLabel, isRealView, sampleExact, totalSteps, viewRange, type SimSetup, type SimSolver } from "../lib/simulation";
 import { FFT } from "../solvers/fft";
 import { gridPoints, type ComplexField } from "../solvers/grid";
 import { loadSim } from "./simModules";
@@ -40,6 +40,10 @@ function quantitiesFor(setup: SimSetup): Quantity[] {
       { label: "∫u² dx の相対変化", compute: (u) => kdvL2(setup.grid, u.re) },
       { label: "エネルギー H の相対変化", compute: (u) => kdvEnergy(setup.grid, u.re, fft) },
     ];
+  }
+  if (setup.kind === "linear") {
+    // 各 Fourier 係数の大きさが保たれるので、質量 ∫|u|² が保存される
+    return [{ label: "質量 ∫|u|² の相対変化", compute: (u) => mass(setup.grid, u) }];
   }
   return [
     { label: "質量 ∫|u|² の相対変化", compute: (u) => mass(setup.grid, u) },
@@ -124,9 +128,11 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
         dt: setup.dt,
         n: setup.grid.n,
         yRange: autoRange(setup),
-        xRange: setup.kind === "schrodinger" ? setup.xRange : undefined,
+        xRange: viewRange(setup),
         hasExact: setup.exact !== undefined,
-        real: setup.kind === "kdv",
+        real: isRealView(setup),
+        fieldLabel: fieldLabel(setup),
+        showRe: setup.kind === "linear" && setup.view !== "re" && setup.showRe === true,
         frame: makeFrame(state),
       });
     } else if (req.type === "advance") {

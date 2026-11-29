@@ -67,4 +67,13 @@ describe("道筋の図の列", () => {
     expect(isLinear(node("x", 1, [], ["linear-schrodinger"]))).toBe(true);
     expect(isLinear(node("x", 1, [], ["linear-schrodinger", "nls"]))).toBe(false);
   });
+
+  it("frontmatter の linear があれば equations よりそちらに従う", () => {
+    const withFlag = (linear: boolean, equations: string[]): PathNode => ({
+      id: "x",
+      data: { level: 1, requires: [], equations, published: "2026-11-29", linear },
+    });
+    expect(isLinear(withFlag(true, ["linear-schrodinger", "kdv", "nlkg"]))).toBe(true);
+    expect(isLinear(withFlag(false, ["linear-schrodinger"]))).toBe(false);
+  });
 });

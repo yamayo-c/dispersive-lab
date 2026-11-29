@@ -26,6 +26,7 @@ src/content/phenomena/<slug>/
   - `grid`: `makeGrid(n, L)`。n は 2 のべき。区間は `[-L/2, L/2)`。
   - `equation`: 今は `i u_t + α u_xx + κ|u|²u = 0` の `{ alpha, kappa }` だけ（κ = 0 で線形、κ > 0 で focusing、κ < 0 で defocusing）。
   - KdV 方程式 `u_t + 6uu_x + u_xxx = 0`（実数値）は `kind: "kdv"` にする（`equation` は無く、`initial`・`exact` は実数を返す）。`tStart` で計算を始める時刻を、`markers` でグラフに重ねる縦線の印を指定できる。見本は `src/content/phenomena/kdv-two-soliton/`。
+  - 分散関係 ω(k) だけで決まる線形の方程式（平面波 e^{i(kx − ωt)} が解になるもの。Airy `u_t + u_xxx = 0` の ω = −k³、Klein–Gordon の正の枝 ω = √(1 + k²) など）は `kind: "linear"` にして `omega: (k) => …` を渡す（`equation` は無い。src/solvers/linear.ts が各 Fourier 係数に e^{−iω(k)t} を掛ける）。`view: "re"` で実部 Re u を実数の場として描き（時空図・サムネイルも Re u）、`showRe: true` で線グラフに最初から Re u を出す。見本は `src/content/phenomena/dispersion-relation/`。
   - `dt`、`stepsPerFrame`（描画 1 回で進めるステップ数）、`tEnd`（dt の整数倍）。
   - `initial(x)`: 初期値 `[Re, Im]`。
   - `exact(x, t)`（任意）: 厳密解。あればグラフに破線で重ね、誤差を画面に出す。
@@ -48,6 +49,7 @@ equations: [linear-schrodinger]   # 扱う方程式。1 つ以上。src/lib/taxo
 tags: [dispersion, exact-solution]  # 現象・概念。src/lib/taxonomy.ts の TAGS のキー（下の「分類の語彙」）
 level: 2                # 段階 0〜3（下の「段階と前提」）
 requires: [nls-soliton] # 直接の前提のページの slug。無ければ省くか []
+linear: true            # 任意。線形の方程式だけを扱うページ（下の「段階と前提」）
 preprint:               # 任意。査読前の preprint に基づくページだけ書く
   arxiv: "2401.01234"   # arXiv の番号（版の v は付けない。旧形式 math/0601001 も可）。文字列として引用符で囲む
   version: 2            # 基にした版
@@ -99,6 +101,7 @@ verification:           # 「この計算の検証」欄。verify.test.ts のテ
 
 - `requires` には **直接の前提だけ** を書く（前提の前提は書かない。図ではたどれる）。前提は「先に読んでおくと、このページの説明がそのまま分かる」ページ。
 - 前提の段階は自分の段階以下にする（同じ段階の前提はよい）。
+- 図の段（線形の方程式／非線形の方程式）は、`equations` が線形 Schrödinger だけなら線形になる。Airy（線形化した KdV）や線形 Klein–Gordon のように、`equations` には非線形の方程式の名前を付けるが中身は線形の方程式だけを扱うページは、`linear: true` を書いて線形の段に置く。
 - 段階と前提は編集上の判断なので、PR の本文に書いて公開後レビューで直せるようにする。
 
 `tests/conventions.test.ts` が確かめること: `level` は 0〜3 の整数で必須、`requires` は slug の並びで重複しない、前提は実在するページで自分自身ではない、前提の段階が自分以下、前提をたどって循環しない（`pathwayErrors`）。

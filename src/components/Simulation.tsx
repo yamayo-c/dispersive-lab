@@ -24,6 +24,8 @@ interface Meta {
   xRange?: readonly [number, number];
   hasExact: boolean;
   real: boolean;
+  /** 実数の場として描くときの名前（"u" か "Re u"） */
+  fieldLabel: string;
   /** 計算を始めた時刻（最初のコマの t） */
   tStart: number;
   /** 初期化し直すたびに増える（時空図の帯の履歴を捨てる合図） */
@@ -72,6 +74,8 @@ export default function Simulation({ slug }: Props) {
   /** 描画 1 回ごとに speed ずつ貯まり、1 につき 1 コマを頼む */
   const budgetRef = useRef(0);
   const historyRef = useRef(new FrameHistory());
+  /** 設定の showRe を一度入れたか */
+  const showReAppliedRef = useRef(false);
   const plotCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const stripCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -132,7 +136,11 @@ export default function Simulation({ slug }: Props) {
           xRange: msg.xRange,
           hasExact: msg.hasExact,
           real: msg.real,
+          fieldLabel: msg.fieldLabel,
         }));
+        // 設定が最初から Re u を描くよう求めていれば、そのページを開いた最初の 1 回だけ入れる（あとは読み手の切り替えを尊重する）
+        if (msg.showRe && !showReAppliedRef.current) setShow((s) => ({ ...s, re: true }));
+        showReAppliedRef.current = true;
       }
       historyRef.current.push(msg.frame);
       setFrame(msg.frame);
@@ -254,8 +262,9 @@ export default function Simulation({ slug }: Props) {
     const out: Curve[] = [];
     if (meta?.real) {
       // 実数値の方程式: u そのものを描く
-      if (show.exact && shown.exactRe) out.push({ label: "u 厳密解", color: "--plot-exact", values: shown.exactRe, dashed: true });
-      out.push({ label: "u", color: "--plot-abs", values: shown.re });
+      const name = meta.fieldLabel;
+      if (show.exact && shown.exactRe) out.push({ label: `${name} 厳密解`, color: "--plot-exact", values: shown.exactRe, dashed: true });
+      out.push({ label: name, color: "--plot-abs", values: shown.re });
       return out;
     }
     if (show.re) out.push({ label: "Re u", color: "--plot-re", values: shown.re });
@@ -276,7 +285,7 @@ export default function Simulation({ slug }: Props) {
       if (show.im) out.push({ label: "Im u 厳密解", color: "--plot-exact", values: shown.exactIm, dashed: true });
     }
     return out;
-  }, [shown, show, meta?.real]);
+  }, [shown, show, meta?.real, meta?.fieldLabel]);
 
   const colorMode = show.phase ? "phase" : "magnitude";
 
@@ -349,7 +358,7 @@ export default function Simulation({ slug }: Props) {
 
   const onSaveCsv = () => {
     const note = viewing ? "履歴から取り出したコマ（値は単精度で保持していたもの。有効数字はおよそ 7 桁）" : undefined;
-    const csv = frameCsv(shown, meta.x, { slug, params, n: meta.n, dt: meta.dt, real: meta.real, note });
+    const csv = frameCsv(shown, meta.x, { slug, params, n: meta.n, dt: meta.dt, real: meta.real, fieldColumn: meta.fieldLabel === "Re u" ? "re_u" : "u", note });
     download(new Blob([csv], { type: "text/csv" }), `${stem()}.csv`);
   };
 
@@ -375,7 +384,7 @@ export default function Simulation({ slug }: Props) {
                 {"　"}
                 {meta.real ? (
                   <>
-                    <i className="mi">u</i> = <span className="num">{fmtSigned(probe.value)}</span>
+                    <FieldName label={meta.fieldLabel} /> = <span className="num">{fmtSigned(probe.value)}</span>
                   </>
                 ) : (
                   <>
@@ -393,7 +402,7 @@ export default function Simulation({ slug }: Props) {
               <>
                 <span className="bar-key" aria-hidden="true" />
                 <span>
-                  明るさ = {meta.real ? <i className="mi">u</i> : <>|<i className="mi">u</i>|</>}
+                  明るさ = {meta.real ? <FieldName label={meta.fieldLabel} /> : <>|<i className="mi">u</i>|</>}
                 </span>
               </>
             ) : (
@@ -414,7 +423,7 @@ export default function Simulation({ slug }: Props) {
             markers={shown.markers}
             yRange={plotRange(meta, show)}
             xRange={meta.xRange}
-            yLabel={meta.real ? "u" : show.re || show.im ? undefined : "|u|"}
+            yLabel={meta.real ? meta.fieldLabel : show.re || show.im ? undefined : "|u|"}
             ariaLabel={`時刻 t = ${shown.t.toFixed(3)} の解のグラフ`}
             onProbe={probeFromPlot}
             canvasRef={plotCanvasRef}
@@ -437,7 +446,7 @@ export default function Simulation({ slug }: Props) {
             }}
             onProbe={probeFromStrip}
             canvasRef={stripCanvasRef}
-            ariaLabel={`時空図（横軸 x、縦軸 t、下から上へ ${span}。${meta.real || !show.phase ? "明るさが" + (meta.real ? " u" : " |u|") : "明るさが |u|、色が位相 arg u"}）。計算済みの時刻を選ぶと、そのときの解を表示する。↑↓ で時刻を動かす`}
+            ariaLabel={`時空図（横軸 x、縦軸 t、下から上へ ${span}。${meta.real || !show.phase ? "明るさが" + (meta.real ? ` ${meta.fieldLabel}` : " |u|") : "明るさが |u|、色が位相 arg u"}）。計算済みの時刻を選ぶと、そのときの解を表示する。↑↓ で時刻を動かす`}
           />
         </div>
         <div className="drift">
@@ -590,6 +599,17 @@ export default function Simulation({ slug }: Props) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** 実数の場の名前（"u" か "Re u"）。u だけを数式のイタリックにする */
+function FieldName({ label }: { label: string }) {
+  return label === "Re u" ? (
+    <>
+      Re <i className="mi">u</i>
+    </>
+  ) : (
+    <i className="mi">u</i>
   );
 }
 

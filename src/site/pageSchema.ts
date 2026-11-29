@@ -18,6 +18,13 @@ export const pathwayFields = {
     .array(z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "requires にはページの slug（フォルダ名）を書く"))
     .default([])
     .refine((a) => new Set(a).size === a.length, "requires に同じものを 2 回書かない"),
+  /**
+   * 線形の方程式だけを扱うページなら true（道筋の図で「線形の方程式」の段に置く）。
+   * 省略時は equations が線形 Schrödinger だけのときに線形とみなす。KdV や NLKG の非線形項を落とした
+   * 線形の方程式（Airy、線形 Klein–Gordon）だけを扱うページのように、equations の語が非線形の名前でも
+   * 中身が線形のときに書く。
+   */
+  linear: z.boolean().optional(),
 };
 
 export const pageSchema = phenomenonSchema.extend(pathwayFields);

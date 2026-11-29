@@ -23,7 +23,7 @@ export function levelLabel(level: number): string {
 
 export interface PathNode {
   id: string;
-  data: { level: number; requires: readonly string[]; equations: readonly string[]; published: string };
+  data: { level: number; requires: readonly string[]; equations: readonly string[]; published: string; linear?: boolean };
 }
 
 /**
@@ -83,8 +83,12 @@ export function reachable(nodes: readonly PathNode[], id: string, forward: boole
   return seen;
 }
 
-/** 線形の方程式だけを扱うページか（道筋の図の上下の段を分ける） */
+/**
+ * 線形の方程式だけを扱うページか（道筋の図の上下の段を分ける）。
+ * frontmatter の linear があればそれに従い、無ければ equations が線形 Schrödinger だけのときに線形とする。
+ */
 export function isLinear(n: PathNode): boolean {
+  if (n.data.linear !== undefined) return n.data.linear;
   return n.data.equations.every((q) => q === "linear-schrodinger");
 }
 
