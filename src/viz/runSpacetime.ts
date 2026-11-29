@@ -2,6 +2,14 @@ import { createSolver, isRealView, startTime, totalSteps, viewRange, type SimSet
 import { gridSpacing } from "../solvers/grid";
 import { Spacetime } from "./spacetime";
 
+/**
+ * 時空図と線グラフの塗りの明るさを |u| にするか（正負の両方の値をとる実数の場）。
+ * sine-Gordon のキンク–反キンクやブリーザーは u が負の側にも振れるので、u のままだと半分が黒くなる。
+ */
+export function absBrightness(setup: SimSetup): boolean {
+  return setup.kind === "sine-gordon";
+}
+
 /** 設定から時空図のラスタを用意する（横軸は xRange があればその範囲、無ければ区間全体） */
 export function spacetimeFor(setup: SimSetup, width: number, height: number, xRange?: readonly [number, number]): Spacetime {
   const g = setup.grid;
@@ -13,6 +21,7 @@ export function spacetimeFor(setup: SimSetup, width: number, height: number, xRa
     xRange: range,
     tRange: [startTime(setup), setup.tEnd],
     real: isRealView(setup),
+    absBrightness: absBrightness(setup),
   });
 }
 

@@ -1,8 +1,10 @@
 /// <reference lib="webworker" />
-import { kdvEnergy, kdvIntegral, kdvL2, mass, relativeDrift, schrodingerEnergy } from "../lib/conserved";
-import { relativeL2Error } from "../lib/norms";
+import { kdvEnergy, kdvIntegral, kdvL2, mass, relativeDrift, schrodingerEnergy, sineGordonEnergy } from "../lib/conserved";
+import { relativeL2Error, supDistance } from "../lib/norms";
 import { createSolver, fieldLabel, isRealView, sampleExact, totalSteps, viewRange, type SimSetup, type SimSolver } from "../lib/simulation";
 import { FFT } from "../solvers/fft";
+import type { SineGordonSolver } from "../solvers/sineGordon";
+import { absBrightness } from "../viz/runSpacetime";
 import { gridPoints, type ComplexField } from "../solvers/grid";
 import { loadSim } from "./simModules";
 import type { Frame, WorkerRequest, WorkerResponse } from "./workerProtocol";
@@ -32,8 +34,18 @@ function formatSci(v: number): string {
   return v.toExponential(2);
 }
 
-function quantitiesFor(setup: SimSetup): Quantity[] {
+function quantitiesFor(setup: SimSetup, solver: SimSolver): Quantity[] {
   const fft = new FFT(setup.grid.n);
+  if (setup.kind === "sine-gordon") {
+    // エネルギーには u_t も要るので、solver から直接読む（snapshot は u だけ）
+    const sg = solver as SineGordonSolver;
+    return [
+      {
+        label: "エネルギー E の相対変化",
+        compute: (u) => sineGordonEnergy(setup.grid, u.re, sg.velocity(), setup.winding ?? 0, fft),
+      },
+    ];
+  }
   if (setup.kind === "kdv") {
     return [
       { label: "∫u dx の変化", compute: (u) => kdvIntegral(setup.grid, u.re) },
@@ -74,7 +86,11 @@ function makeFrame(s: State): Frame {
     const d = setup.kind === "kdv" && i === 0 ? Math.abs(v - v0) : relativeDrift(v, v0);
     return { label: q.label, value: formatSci(d) };
   });
-  if (exact) stats.push({ label: "厳密解との相対 L² 誤差", value: formatSci(relativeL2Error(setup.grid, u, exact)) });
+  if (exact) {
+    // sine-Gordon のブリーザーは u ≡ 0 になる時刻があり、相対誤差は割る数が 0 に近づくので、最大誤差（絶対値）を出す
+    if (setup.kind === "sine-gordon") stats.push({ label: "厳密解との最大誤差", value: formatSci(supDistance(u, exact)) });
+    else stats.push({ label: "厳密解との相対 L² 誤差", value: formatSci(relativeL2Error(setup.grid, u, exact)) });
+  }
   return {
     t: solver.t,
     re: u.re,
@@ -94,6 +110,8 @@ function autoRange(setup: SimSetup): readonly [number, number] {
   for (const xi of x) {
     if (setup.kind === "kdv") {
       m = Math.max(m, Math.abs(setup.initial(xi)));
+    } else if (setup.kind === "sine-gordon") {
+      m = Math.max(m, Math.abs(setup.initial(xi)[0]));
     } else {
       const [a, b] = setup.initial(xi);
       m = Math.max(m, Math.hypot(a, b));
@@ -110,7 +128,7 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
       const def = await loadSim(req.slug);
       const setup = def.setup(req.params);
       const solver: SimSolver = createSolver(setup);
-      const quantities = quantitiesFor(setup);
+      const quantities = quantitiesFor(setup, solver);
       const u0 = solver.snapshot();
       state = {
         setup,
@@ -132,6 +150,7 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
         hasExact: setup.exact !== undefined,
         real: isRealView(setup),
         fieldLabel: fieldLabel(setup),
+        absBrightness: absBrightness(setup),
         showRe: setup.kind === "linear" && setup.view !== "re" && setup.showRe === true,
         frame: makeFrame(state),
       });

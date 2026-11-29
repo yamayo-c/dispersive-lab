@@ -28,12 +28,18 @@ export interface SpacetimeOptions {
   tRange: readonly [number, number];
   /** 実数値の方程式（KdV など）なら true */
   real: boolean;
+  /**
+   * 実数の場で、明るさを u ではなく |u| にする（正負の両方の値をとる場。sine-Gordon など）。省略時は false
+   * （負の値は最も暗い色）。値そのもの（sample）は符号つきのまま持つ。
+   */
+  absBrightness?: boolean;
 }
 
 export class Spacetime {
   readonly width: number;
   readonly height: number;
   readonly real: boolean;
+  readonly absBrightness: boolean;
   /** 複素数: [|u|, arg u] の組、実数: [u, 0] の組。行は上（t1）から */
   readonly values: Float32Array;
   /** 値の最大（|u| または u） */
@@ -49,6 +55,7 @@ export class Spacetime {
     this.width = opts.width;
     this.height = opts.height;
     this.real = opts.real;
+    this.absBrightness = opts.real && opts.absBrightness === true;
     this.values = new Float32Array(opts.width * opts.height * 2);
     this.topRow = opts.height;
     // 列ごとに、両隣の格子点と補間の重みを先に求めておく
@@ -87,7 +94,8 @@ export class Spacetime {
       const r = re[j0]! * (1 - s) + re[j1]! * s;
       if (this.real) {
         rowVals[2 * c] = r;
-        if (r > this.max) this.max = r;
+        const b = this.absBrightness ? Math.abs(r) : r;
+        if (b > this.max) this.max = b;
       } else {
         const i = im[j0]! * (1 - s) + im[j1]! * s;
         const m = Math.hypot(r, i);
@@ -126,7 +134,10 @@ export class Spacetime {
   quantile(q: number): number {
     const vals: number[] = [];
     const step = Math.max(1, Math.floor((this.width * (this.height - this.topRow)) / 50000));
-    for (let k = this.topRow * this.width; k < this.width * this.height; k += step) vals.push(this.values[2 * k]!);
+    for (let k = this.topRow * this.width; k < this.width * this.height; k += step) {
+      const v = this.values[2 * k]!;
+      vals.push(this.absBrightness ? Math.abs(v) : v);
+    }
     vals.sort((a, b) => a - b);
     return vals[Math.min(vals.length - 1, Math.floor(q * vals.length))] ?? 0;
   }
@@ -143,7 +154,7 @@ export class Spacetime {
       for (let c = 0; c < w; c++) {
         const k = y * w + c;
         const o = k * channels;
-        if (this.real || mode === "magnitude") writeRealColor(out, o, v[2 * k]!, norm);
+        if (this.real || mode === "magnitude") writeRealColor(out, o, this.absBrightness ? Math.abs(v[2 * k]!) : v[2 * k]!, norm);
         else {
           const m = v[2 * k]!;
           const a = v[2 * k + 1]!;

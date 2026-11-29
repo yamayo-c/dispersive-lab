@@ -96,3 +96,33 @@ export function kdvEnergy(grid: Grid1D, u: Float64Array, fft: FFT = new FFT(grid
   const grad = gradientNormSquared(grid, { re: u, im: new Float64Array(grid.n) }, fft);
   return grad / 2 - cubic;
 }
+
+/**
+ * sine-Gordon 方程式 u_tt − u_xx + sin u = 0 のエネルギー
+ *
+ *     E[u, u_t] = ∫ ( u_t²/2 + u_x²/2 + 1 − cos u ) dx.
+ *
+ * u は端から端まで 2π·winding だけ増えるもの（src/solvers/sineGordon.ts）。ramp = 2π·winding·(x − xMin)/L を引いた
+ * w = u − ramp は周期関数で、u_x = w_x + 2π·winding/L、∫ w_x dx = 0 から
+ * ∫ u_x² dx = ∫ w_x² dx + (2π·winding)²/L（∫ w_x² は Parseval の等式で計算する）。
+ */
+export function sineGordonEnergy(
+  grid: Grid1D,
+  u: Float64Array,
+  ut: Float64Array,
+  winding = 0,
+  fft: FFT = new FFT(grid.n),
+): number {
+  const dx = gridSpacing(grid);
+  const slope = (2 * Math.PI * winding) / grid.length;
+  const w = new Float64Array(grid.n);
+  let local = 0;
+  for (let j = 0; j < grid.n; j++) {
+    const x = grid.xMin + j * dx;
+    w[j] = u[j]! - slope * (x - grid.xMin);
+    local += ut[j]! * ut[j]! / 2 + 1 - Math.cos(u[j]!);
+  }
+  local *= dx;
+  const grad = gradientNormSquared(grid, { re: w, im: new Float64Array(grid.n) }, fft) + slope * slope * grid.length;
+  return local + grad / 2;
+}

@@ -32,6 +32,8 @@ interface Meta {
   real: boolean;
   /** 実数の場として描くときの名前（"u" か "Re u"） */
   fieldLabel: string;
+  /** 実数の場の明るさを |u| にする */
+  absBrightness: boolean;
   /** 計算を始めた時刻（最初のコマの t） */
   tStart: number;
   /** 初期化し直すたびに増える（時空図の帯の履歴を捨てる合図） */
@@ -170,6 +172,7 @@ export default function Simulation({ slug, simple = false }: Props) {
           hasExact: msg.hasExact,
           real: msg.real,
           fieldLabel: msg.fieldLabel,
+          absBrightness: msg.absBrightness,
         }));
         // 設定が最初から Re u を描くよう求めていれば、そのページを開いた最初の 1 回だけ入れる（あとは読み手の切り替えを尊重する）
         if (msg.showRe && !showReAppliedRef.current) setShow((s) => ({ ...s, re: true }));
@@ -340,7 +343,7 @@ export default function Simulation({ slug, simple = false }: Props) {
   const fill = useMemo<PlotFill | undefined>(() => {
     if (!shown || !meta) return undefined;
     if (!meta.real && !show.abs) return undefined;
-    return { re: shown.re, im: shown.im, real: meta.real, norm: stripNorm(meta.yRange), mode: colorMode };
+    return { re: shown.re, im: shown.im, real: meta.real, abs: meta.absBrightness, norm: stripNorm(meta.yRange), mode: colorMode };
   }, [shown, meta, show.abs, colorMode]);
 
   if (error) {
@@ -490,7 +493,20 @@ export default function Simulation({ slug, simple = false }: Props) {
               <>
                 <span className="bar-key" aria-hidden="true" />
                 <span>
-                  明るさ = {meta.real ? <FieldName label={meta.fieldLabel} /> : <>|<i className="mi">u</i>|</>}
+                  明るさ ={" "}
+                  {meta.real ? (
+                    meta.absBrightness ? (
+                      <>
+                        |<FieldName label={meta.fieldLabel} />|
+                      </>
+                    ) : (
+                      <FieldName label={meta.fieldLabel} />
+                    )
+                  ) : (
+                    <>
+                      |<i className="mi">u</i>|
+                    </>
+                  )}
                 </span>
               </>
             ) : (
@@ -523,6 +539,7 @@ export default function Simulation({ slug, simple = false }: Props) {
             xRange={meta.xRange}
             tRange={[meta.tStart, meta.tEnd]}
             real={meta.real}
+            absBrightness={meta.absBrightness}
             norm={stripNorm(meta.yRange)}
             colorMode={colorMode}
             live={frame}
@@ -534,7 +551,7 @@ export default function Simulation({ slug, simple = false }: Props) {
             }}
             onProbe={probeFromStrip}
             canvasRef={stripCanvasRef}
-            ariaLabel={`時空図（横軸 x、縦軸 t、下から上へ ${span}。${meta.real || !show.phase ? "明るさが" + (meta.real ? ` ${meta.fieldLabel}` : " |u|") : "明るさが |u|、色が位相 arg u"}）。計算済みの時刻を選ぶと、そのときの解を表示する。↑↓ で時刻を動かす`}
+            ariaLabel={`時空図（横軸 x、縦軸 t、下から上へ ${span}。${meta.real || !show.phase ? "明るさが" + (meta.real ? (meta.absBrightness ? ` |${meta.fieldLabel}|` : ` ${meta.fieldLabel}`) : " |u|") : "明るさが |u|、色が位相 arg u"}）。計算済みの時刻を選ぶと、そのときの解を表示する。↑↓ で時刻を動かす`}
           />
         </div>
       </div>

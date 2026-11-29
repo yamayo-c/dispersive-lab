@@ -22,6 +22,8 @@ export interface PlotFill {
   re: Float64Array;
   im: Float64Array;
   real: boolean;
+  /** 実数の場で、明るさを |u| にして負の側も 0 から曲線まで塗る（省略時は正の側だけ） */
+  abs?: boolean;
   /** 明るさの基準（この値で最も明るい色） */
   norm: number;
   /** 複素数の場で位相を色相で見せるか（"magnitude" なら |u| の sequential） */
@@ -144,8 +146,9 @@ export default function FieldPlot({ x, curves, markers, fill, yRange, xRange, yL
         let lut: Uint8Array;
         if (fill.real || fill.mode === "magnitude") {
           v = fill.real ? re : Math.hypot(re, im);
-          if (!(v > 0)) continue;
-          o = Math.max(level(v / fill.norm), Math.round(LEVEL_STEPS * 0.35)) * 3;
+          const b = fill.real && fill.abs ? Math.abs(v) : v;
+          if (!(b > 0)) continue;
+          o = Math.max(level(b / fill.norm), Math.round(LEVEL_STEPS * 0.35)) * 3;
           lut = SEQ_LUT;
         } else {
           v = Math.hypot(re, im);
@@ -154,7 +157,7 @@ export default function FieldPlot({ x, curves, markers, fill, yRange, xRange, yL
         }
         const top = sy(v);
         ctx.fillStyle = `rgb(${lut[o]},${lut[o + 1]},${lut[o + 2]})`;
-        ctx.fillRect(MARGIN.left + c, top, 1.02, base - top);
+        ctx.fillRect(MARGIN.left + c, Math.min(top, base), 1.02, Math.abs(base - top));
       }
       ctx.globalAlpha = 1;
     }
