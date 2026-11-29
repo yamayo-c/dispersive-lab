@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dependents, isLinear, levelLabel, mapColumns, pathwayErrors, reachable, type PathNode } from "./pathway";
+import { dependents, isEntry, isLinear, levelLabel, levelOrder, levelSections, mapColumns, pathwayErrors, splitsByLinearity, type PathNode } from "./pathway";
 
 const node = (id: string, level: number, requires: string[] = [], equations: string[] = ["nls"], published = "2026-11-23"): PathNode => ({
   id,
@@ -33,11 +33,6 @@ describe("たどる", () => {
     expect(dependents(nodes, "e")).toEqual([]);
   });
 
-  it("前提とこの先を最後までたどる（自分は含まない）", () => {
-    expect([...reachable(nodes, "c", false)].sort()).toEqual(["a", "b"]);
-    expect([...reachable(nodes, "a", true)].sort()).toEqual(["b", "c", "d"]);
-    expect(reachable(nodes, "e", true).size).toBe(0);
-  });
 });
 
 describe("道筋の図の列", () => {
@@ -75,5 +70,57 @@ describe("道筋の図の列", () => {
     });
     expect(isLinear(withFlag(true, ["linear-schrodinger", "kdv", "nlkg"]))).toBe(true);
     expect(isLinear(withFlag(false, ["linear-schrodinger"]))).toBe(false);
+  });
+});
+
+describe("段階 0 と入口", () => {
+  it("段階 0 は線形／非線形の段に分けず、1 つの欄に置く", () => {
+    expect(splitsByLinearity(0)).toBe(false);
+    expect(splitsByLinearity(1)).toBe(true);
+    const cols = mapColumns([node("intro", 0, [], ["linear-schrodinger", "nls"]), node("l1", 1, ["intro"], ["linear-schrodinger"]), node("nl1", 1, ["l1"])]);
+    expect(cols[0]!.split).toBe(false);
+    expect(cols[0]!.nodes.map((n) => n.id)).toEqual(["intro"]);
+    expect(cols[0]!.linear).toEqual([]);
+    expect(cols[0]!.nonlinear).toEqual([]);
+    expect(cols[1]!.split).toBe(true);
+    expect(cols[1]!.linear.map((n) => n.id)).toEqual(["l1"]);
+    expect(cols[1]!.nonlinear.map((n) => n.id)).toEqual(["nl1"]);
+  });
+
+  it("前提の無いページが入口", () => {
+    expect(isEntry(node("a", 0))).toBe(true);
+    expect(isEntry(node("b", 1, ["a"]))).toBe(false);
+  });
+});
+
+describe("段階順", () => {
+  const nodes = [
+    node("nl2", 2, ["nl1"], ["nls"], "2026-11-20"),
+    node("nl1", 1, ["l1"], ["nls"], "2026-11-20"),
+    node("l1", 1, ["intro"], ["linear-schrodinger"], "2026-11-29"),
+    node("intro", 0, [], ["nls"], "2026-11-29"),
+    node("other2", 2, [], ["kdv"], "2026-11-21"),
+  ];
+
+  it("段階の順、段階の中は前提が先（公開日が新しくても前提は先）", () => {
+    expect(levelOrder(nodes).map((n) => n.id)).toEqual(["intro", "l1", "nl1", "nl2", "other2"]);
+    expect(levelSections(nodes).map((s) => [s.level, s.nodes.length])).toEqual([
+      [0, 1],
+      [1, 2],
+      [2, 2],
+    ]);
+  });
+
+  it("前提は段階順で必ず先に来る（いまのページで確かめる規則の一般形）", () => {
+    const order = levelOrder(nodes).map((n) => n.id);
+    for (const n of nodes) for (const r of n.data.requires) expect(order.indexOf(r)).toBeLessThan(order.indexOf(n.id));
+  });
+
+  it("道筋の図の各列は段階順と同じ並び", () => {
+    for (const col of mapColumns(nodes)) {
+      const inOrder = col.nodes.map((n) => n.id);
+      expect(col.split ? [...col.linear, ...col.nonlinear].map((n) => n.id).sort() : inOrder).toEqual(col.split ? [...inOrder].sort() : inOrder);
+      expect(col.linear.map((n) => n.id)).toEqual(inOrder.filter((id) => col.linear.some((n) => n.id === id)));
+    }
   });
 });

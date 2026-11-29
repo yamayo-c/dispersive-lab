@@ -64,23 +64,9 @@ export function dependents<T extends PathNode>(nodes: readonly T[], id: string):
   return nodes.filter((n) => n.data.requires.includes(id));
 }
 
-/** 前提をたどって行けるページ全部（自分は含まない）。forward = true なら「この先」をたどる */
-export function reachable(nodes: readonly PathNode[], id: string, forward: boolean): Set<string> {
-  const seen = new Set<string>();
-  const stack = [id];
-  while (stack.length > 0) {
-    const cur = stack.pop()!;
-    for (const n of nodes) {
-      const nexts = forward ? (n.data.requires.includes(cur) ? [n.id] : []) : n.id === cur ? [...n.data.requires] : [];
-      for (const x of nexts) {
-        if (x !== id && !seen.has(x)) {
-          seen.add(x);
-          stack.push(x);
-        }
-      }
-    }
-  }
-  return seen;
+/** 入口のページ（前提が無い）。トップの道筋の図で「ここから」の印を付ける */
+export function isEntry(n: PathNode): boolean {
+  return n.data.requires.length === 0;
 }
 
 /**
@@ -92,19 +78,27 @@ export function isLinear(n: PathNode): boolean {
   return n.data.equations.every((q) => q === "linear-schrodinger");
 }
 
-export interface MapColumn<T> {
+/**
+ * 道筋の図でこの段階を線形／非線形の段に分けるか。段階 0（式なしで見る）は分けない:
+ * 式を読まずに見るページは線形も非線形も並べて見せる入口なので、どちらかの段に置くと
+ * 「線形だけ」「非線形だけ」の話に見えてしまう（時空図の読み方は両方を扱う）。
+ */
+export function splitsByLinearity(level: number): boolean {
+  return level > 0;
+}
+
+export interface LevelSection<T> {
   level: number;
   label: string;
-  /** 線形の段と非線形の段。各段は前提が先に来る順（同じ深さなら公開日の古い順、同じ日は slug の順） */
-  linear: T[];
-  nonlinear: T[];
+  /** 前提が先に来る順（同じ段階の前提の深さの浅い順。同じ深さなら公開日の古い順、同じ日は slug の順） */
+  nodes: T[];
 }
 
 /**
- * 道筋の図の列: ページのある段階だけを、段階の順に並べる。
- * 列の中は、同じ段階の中での前提の深さ（同じ段階の前提を何段たどれるか）の浅い順。
+ * 段階順: ページのある段階だけを段階の順に並べ、段階の中は前提が先に来る順にする。
+ * トップの一覧の「段階順」と、道筋の図の列（mapColumns）が使う。
  */
-export function mapColumns<T extends PathNode>(nodes: readonly T[]): MapColumn<T>[] {
+export function levelSections<T extends PathNode>(nodes: readonly T[]): LevelSection<T>[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const depth = new Map<string, number>();
   const depthOf = (id: string, guard: Set<string>): number => {
@@ -126,8 +120,35 @@ export function mapColumns<T extends PathNode>(nodes: readonly T[]): MapColumn<T
     depthOf(a.id, new Set()) - depthOf(b.id, new Set()) ||
     (a.data.published < b.data.published ? -1 : a.data.published > b.data.published ? 1 : 0) ||
     (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  return LEVELS.filter((l) => nodes.some((n) => n.data.level === l.level)).map((l) => {
-    const inLevel = nodes.filter((n) => n.data.level === l.level).sort(order);
-    return { level: l.level, label: l.label, linear: inLevel.filter(isLinear), nonlinear: inLevel.filter((n) => !isLinear(n)) };
+  return LEVELS.filter((l) => nodes.some((n) => n.data.level === l.level)).map((l) => ({
+    level: l.level,
+    label: l.label,
+    nodes: nodes.filter((n) => n.data.level === l.level).sort(order),
+  }));
+}
+
+/** 段階順に 1 列に並べたもの */
+export function levelOrder<T extends PathNode>(nodes: readonly T[]): T[] {
+  return levelSections(nodes).flatMap((s) => s.nodes);
+}
+
+export interface MapColumn<T> extends LevelSection<T> {
+  /** 線形と非線形の段に分けるか（splitsByLinearity）。分けないときは nodes をそのまま 1 つの欄に置く */
+  split: boolean;
+  /** 線形の段と非線形の段（split のときだけ中身がある）。各段は nodes と同じ順 */
+  linear: T[];
+  nonlinear: T[];
+}
+
+/** 道筋の図の列: 段階順（levelSections）の各段階を、線形と非線形の段に分ける */
+export function mapColumns<T extends PathNode>(nodes: readonly T[]): MapColumn<T>[] {
+  return levelSections(nodes).map((s) => {
+    const split = splitsByLinearity(s.level);
+    return {
+      ...s,
+      split,
+      linear: split ? s.nodes.filter(isLinear) : [],
+      nonlinear: split ? s.nodes.filter((n) => !isLinear(n)) : [],
+    };
   });
 }

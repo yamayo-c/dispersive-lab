@@ -5,7 +5,8 @@ import Checks from "../components/Checks.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { formatDate, newestFirst } from "../lib/frontmatter";
 import { EQUATION_IDS, EQUATIONS, TAG_IDS, TAGS } from "../lib/taxonomy";
-import { mapColumns } from "../site/pathway";
+import { DEFAULT_SORT, newestOrder, newPages, SORT_LABELS, SORTS, tokyoDate } from "../site/listing";
+import { isEntry, levelSections, mapColumns } from "../site/pathway";
 import HeroSpread from "../components/HeroSpread";
 import { heroSetup, runHero } from "../hero/run";
 import { A_DEFAULT, CORE, KEEP_MIN, SLOPE_WINDOW, SPREAD_MAX, T_END } from "../hero/sim";
@@ -33,16 +34,32 @@ const count = (pred: (e: (typeof entries)[number]) => boolean) => entries.filter
 const eqChips = EQUATION_IDS.map((id) => ({ id, label: EQUATIONS[id].label, n: count((e) => e.data.equations.includes(id)) })).filter((c) => c.n > 0);
 const tagChips = TAG_IDS.map((id) => ({ id, label: TAGS[id].label, n: count((e) => e.data.tags.includes(id)) })).filter((c) => c.n > 0);
 
-// 道筋の図（src/site/pathway.ts）: 列 = 段階、段 = 線形／非線形。線はブラウザの <script> が札の位置から引く
 const titleOf = new Map(entries.map((e) => [e.id, e.data.title]));
+const preText = (e: (typeof entries)[number]) => e.data.requires.map((r) => titleOf.get(r) ?? r).join("、");
+
+// 新着（src/site/listing.ts の newPages）: ビルドの日（日本時間）で決め、ブラウザでは開いた日で数え直す
+const fresh = newPages(entries, tokyoDate(new Date()));
+const freshIds = new Set(fresh.map((e) => e.id));
+const latest = fresh[0];
+
+// 一覧: HTML は段階順（JS が無くても上から読める順）で出し、<script> が並べ方に合わせて並べ替える
+const sections = levelSections(entries);
+const levelRank = new Map(sections.flatMap((s) => s.nodes).map((e, i) => [e.id, i]));
+const newRank = new Map(newestOrder(entries).map((e, i) => [e.id, i]));
+
+// 道筋の図（src/site/pathway.ts）: 列 = 段階、段 = 線形／非線形（段階 0 は分けない）。線はブラウザの <script> が札の位置から引く
 const columns = mapColumns(entries).map((col, i) => ({
   ...col,
   index: i + 1,
-  rows: [
-    { key: "linear", label: "線形の方程式", row: 3, nodes: col.linear },
-    { key: "nonlinear", label: "非線形の方程式", row: 5, nodes: col.nonlinear },
-  ].filter((r) => r.nodes.length > 0),
+  cells: col.split
+    ? [
+        { key: "linear", label: "線形の方程式", row: "3", nodes: col.linear },
+        { key: "nonlinear", label: "非線形の方程式", row: "5", nodes: col.nonlinear },
+      ].filter((c) => c.nodes.length > 0)
+    : [{ key: "all", label: "線形と非線形", row: "2 / 6", nodes: col.nodes }],
 }));
+// 段の見出し（線形の方程式／非線形の方程式）は、段に分ける最初の列から右端まで
+const firstSplit = columns.find((c) => c.split)?.index;
 ---
 
 <BaseLayout>
@@ -74,51 +91,74 @@ const columns = mapColumns(entries).map((col, i) => ({
       </div>
     </div>
 
+    {
+      latest && (
+        <p class="news" data-news>
+          <span class="news-key">新しいページ</span>
+          <span class="news-item">
+            <a href={`/phenomena/${latest.id}/`}>{latest.data.title}</a>
+            <time datetime={latest.data.published}>（{formatDate(latest.data.published)}）</time>
+          </span>
+          <a class="news-more" href="/?sort=new#phenomena" data-sort-link="new">
+            <span data-news-more-wrap hidden={fresh.length < 2}>
+              ほか <span data-news-more>{fresh.length - 1}</span> 件を
+            </span>新しい順の一覧で見る
+          </a>
+        </p>
+      )
+    }
+
     <section class="pathway" id="pathway" aria-labelledby="pathway-heading">
       <div class="list-head">
         <h2 id="pathway-heading">どこから読むか</h2>
         <p>
-          段階の数が大きいほど、読むのに要る知識が増えます。前提は「先に読んでおくとよいページ」です。広い画面では前提を線で結び、札にポインタを当てるか
-          Tab で選ぶと、そのページの前提とこの先だけが濃く残ります。
+          右の段階ほど、読むのに要る知識が増えます。矢印は前提（先に読んでおくとよいページ）から出ています。札にポインタを当てるか Tab
+          で選ぶと、そのページの直接の前提とこの先だけが濃く残ります。
         </p>
       </div>
 
       <div class="path-map" data-path-map style={`--path-cols: ${columns.length}`}>
         <svg class="path-edges" data-path-edges aria-hidden="true">
           <defs>
-            <marker id="path-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+            <marker id="path-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0 0 L8 4 L0 8 Z" />
+            </marker>
+            <marker id="path-arrow-on" class="is-on" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
               <path d="M0 0 L8 4 L0 8 Z" />
             </marker>
           </defs>
         </svg>
-        <p class="path-row-label" style="grid-row: 2">線形の方程式</p>
-        <p class="path-row-label" style="grid-row: 4">非線形の方程式</p>
+        {
+          firstSplit !== undefined && (
+            <>
+              <p class="path-row-label" style={`grid-row: 2; grid-column: ${firstSplit} / -1`}>線形の方程式</p>
+              <p class="path-row-label" style={`grid-row: 4; grid-column: ${firstSplit} / -1`}>非線形の方程式</p>
+            </>
+          )
+        }
         {
           columns.map((col) => (
-            <div class="path-col" style={`grid-column: ${col.index}`}>
+            <div class="path-col">
               <h3 class="path-level" style={`grid-column: ${col.index}`}>
                 <span class="path-level-n">段階 {col.level}</span>
                 {col.label}
               </h3>
-              {col.rows.map((r) => (
-                <div class="path-cell" style={`grid-column: ${col.index}; grid-row: ${r.row}`}>
-                  <p class="path-sub">{r.label}</p>
-                  <ul>
-                    {r.nodes.map((e) => (
-                      <li>
-                        <a class="path-node" href={`/phenomena/${e.id}/`} data-id={e.id} data-requires={e.data.requires.join(" ")}>
-                          {thumbs.get(e.id) ? <img src={thumbs.get(e.id)!} width="96" height="72" loading="lazy" alt="" /> : <span class="path-thumb" />}
-                          <span class="path-text">
-                            <span class="path-title">{e.data.title}</span>
-                            <span class="path-pre">
-                              前提: {e.data.requires.length > 0 ? e.data.requires.map((r) => titleOf.get(r) ?? r).join("、") : "なし"}
-                            </span>
-                          </span>
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+              {col.cells.map((c) => (
+                <ul
+                  class:list={["path-cell", { "is-whole": c.key === "all" }]}
+                  aria-label={`段階 ${col.level}、${c.label}`}
+                  style={`grid-column: ${col.index}; grid-row: ${c.row}`}
+                >
+                  {c.nodes.map((e) => (
+                    <li>
+                      <a class="path-node" href={`/phenomena/${e.id}/`} data-id={e.id} data-col={col.index} data-requires={e.data.requires.join(" ")}>
+                        {isEntry(e) && <span class="path-start">ここから</span>}
+                        <span class="path-title">{e.data.title}</span>
+                        <span class="path-pre">前提: {isEntry(e) ? "なし" : preText(e)}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               ))}
             </div>
           ))
@@ -127,13 +167,25 @@ const columns = mapColumns(entries).map((col, i) => ({
     </section>
 
     <div class="list-head" id="phenomena">
-      <h2>現象</h2>
+      <h2 tabindex="-1" data-list-heading>現象</h2>
       <p>
-        <span data-count>{entries.length} ページ</span>。公開日の新しい順。各ページの「保存量」「収束」「厳密解」は、その計算で確かめた検証の種類と件数です。
+        <span data-count>{entries.length} ページ</span>。<span data-sort-note>段階の順で、同じ段階の中では前提が先。</span>各ページの「保存量」「収束」「厳密解」は、その計算で確かめた検証の種類と件数です。
       </p>
     </div>
 
-    <form class="filters" data-filters hidden aria-label="一覧の絞り込み" onsubmit="return false">
+    <form class="filters" data-filters hidden aria-label="一覧の並べ方と絞り込み" onsubmit="return false">
+      <fieldset class="filter-group">
+        <legend>並べ方</legend>
+        <div class="seg">
+          {
+            SORTS.map((s) => (
+              <button type="button" class="seg-btn" data-sort={s} aria-pressed={s === DEFAULT_SORT ? "true" : "false"}>
+                {SORT_LABELS[s]}
+              </button>
+            ))
+          }
+        </div>
+      </fieldset>
       <fieldset class="filter-group">
         <legend>方程式<span class="rule">（選んだどれかを扱うページ）</span></legend>
         <div class="chips">
@@ -171,106 +223,226 @@ const columns = mapColumns(entries).map((col, i) => ({
       <button type="button" class="button quiet" data-clear>条件をすべて外す</button>
     </p>
 
-    <ul class="plates">
+    <div class="plate-groups" data-groups>
       {
-        entries.map((e) => (
-          <li data-eq={e.data.equations.join(" ")} data-tags={e.data.tags.join(" ")}>
-            <a class="plate" href={`/phenomena/${e.id}/`}>
-              <figure class="plate-figure">
-                {thumbs.get(e.id) ? (
-                  <img src={thumbs.get(e.id)!} width="640" height="480" loading="lazy" alt="" />
-                ) : (
-                  <span class="tile-equation" set:html={tileEquation(e.data.equation)} />
-                )}
-              </figure>
-              <div class="plate-meta">
-                <span class="equations">{e.data.equations.map((q) => EQUATIONS[q].label).join("、")}</span>
-                <Checks kinds={e.data.verification.map((v) => v.kind)} />
-              </div>
-              <h3>
-                {e.data.title}
-                {e.data.preprint && (
-                  <>
-                    {" "}
-                    <span class="badge" title={`査読前の preprint（arXiv:${e.data.preprint.arxiv}v${e.data.preprint.version}）に基づく`}>
-                      preprint
-                    </span>
-                  </>
-                )}
-              </h3>
-              <p>{e.data.summary}</p>
-              <div class="plate-foot">
-                <time datetime={e.data.published}>{formatDate(e.data.published)}</time>
-                <ul class="tags">
-                  {e.data.tags.map((t) => (
-                    <li>{TAGS[t].label}</li>
-                  ))}
-                </ul>
-              </div>
-            </a>
-          </li>
+        sections.map((s) => (
+          <section class="plate-group" aria-labelledby={`level-${s.level}`}>
+            <h3 class="plate-group-head" id={`level-${s.level}`}>
+              <span class="plate-group-n">段階 {s.level}</span>
+              {s.label}
+            </h3>
+            <ul class="plates">
+              {s.nodes.map((e) => (
+                <li
+                  data-id={e.id}
+                  data-eq={e.data.equations.join(" ")}
+                  data-tags={e.data.tags.join(" ")}
+                  data-level-rank={levelRank.get(e.id)}
+                  data-new-rank={newRank.get(e.id)}
+                >
+                  <a class="plate" href={`/phenomena/${e.id}/`}>
+                    <figure class="plate-figure">
+                      {thumbs.get(e.id) ? (
+                        <img src={thumbs.get(e.id)!} width="640" height="480" loading="lazy" alt="" />
+                      ) : (
+                        <span class="tile-equation" set:html={tileEquation(e.data.equation)} />
+                      )}
+                    </figure>
+                    <div class="plate-meta">
+                      <span class="equations">{e.data.equations.map((q) => EQUATIONS[q].label).join("、")}</span>
+                      <Checks kinds={e.data.verification.map((v) => v.kind)} />
+                    </div>
+                    <h4>
+                      {freshIds.has(e.id) && (
+                        <>
+                          <span class="badge badge-new" data-new={e.data.published}>
+                            新<span class="sr-only">しいページ</span>
+                          </span>{" "}
+                        </>
+                      )}
+                      {e.data.title}
+                      {e.data.preprint && (
+                        <>
+                          {" "}
+                          <span class="badge" title={`査読前の preprint（arXiv:${e.data.preprint.arxiv}v${e.data.preprint.version}）に基づく`}>
+                            preprint
+                          </span>
+                        </>
+                      )}
+                    </h4>
+                    <p>{e.data.summary}</p>
+                    <p class="plate-path">
+                      <span class="plate-path-level">段階 {e.data.level}</span>
+                      {isEntry(e) ? "前提なし（ここから）" : `前提: ${preText(e)}`}
+                    </p>
+                    <div class="plate-foot">
+                      <time datetime={e.data.published}>{formatDate(e.data.published)}</time>
+                      <ul class="tags">
+                        {e.data.tags.map((t) => (
+                          <li>{TAGS[t].label}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))
       }
-    </ul>
+    </div>
+    <ul class="plates" data-flat hidden aria-label="公開日の新しい順"></ul>
   </div>
 </BaseLayout>
 
 <script>
   import { EQUATION_IDS, TAG_IDS } from "../lib/taxonomy";
   import { filterToQuery, isEmpty, matches, parseFilter, queryString, toggle, type Filter } from "../site/filter";
+  import { DEFAULT_SORT, isFresh, parseSort, resolveSort, SORT_STORAGE_KEY, sortToQuery, tokyoDate, type Sort } from "../site/listing";
 
-  // JS が無いときは絞り込みの欄を出さず、全件を見せる（progressive enhancement）
+  // 「新」の印と 1 行の新着: HTML はビルドの日で決めてあるので、開いた日で数え直して古くなったものを消す
+  const today = tokyoDate(new Date());
+  let freshCount = 0;
+  for (const mark of document.querySelectorAll<HTMLElement>("[data-new]")) {
+    const ok = isFresh(mark.dataset.new ?? "", today);
+    mark.hidden = !ok;
+    if (ok) freshCount++;
+  }
+  const news = document.querySelector<HTMLElement>("[data-news]");
+  if (news) {
+    news.hidden = freshCount === 0;
+    const more = news.querySelector<HTMLElement>("[data-news-more]");
+    const moreWrap = news.querySelector<HTMLElement>("[data-news-more-wrap]");
+    if (more) more.textContent = String(freshCount - 1);
+    if (moreWrap) moreWrap.hidden = freshCount < 2;
+  }
+
+  // 並べ方と絞り込み。JS が無いときは並べ方と絞り込みの欄を出さず、全件を段階順で見せる（progressive enhancement）
   const form = document.querySelector<HTMLFormElement>("[data-filters]");
-  const items = [...document.querySelectorAll<HTMLLIElement>(".plates > li")];
+  const groupsEl = document.querySelector<HTMLElement>("[data-groups]");
+  const flat = document.querySelector<HTMLUListElement>("[data-flat]");
+  const items = [...document.querySelectorAll<HTMLLIElement>(".plates > li[data-id]")];
+  const groups = [...document.querySelectorAll<HTMLElement>(".plate-group")];
   const status = document.querySelector<HTMLElement>("[data-status]");
   const count = document.querySelector<HTMLElement>("[data-count]");
+  const sortNote = document.querySelector<HTMLElement>("[data-sort-note]");
   const empty = document.querySelector<HTMLElement>("[data-empty]");
+  const heading = document.querySelector<HTMLElement>("[data-list-heading]");
   const valid = { eq: new Set<string>(EQUATION_IDS), tag: new Set<string>(TAG_IDS) };
+  const SORT_NOTES: Record<Sort, string> = { level: "段階の順で、同じ段階の中では前提が先。", new: "公開日の新しい順。" };
 
-  if (form && status && count && empty) {
-    let filter: Filter = parseFilter(new URLSearchParams(location.search), valid);
+  const readStored = () => {
+    try {
+      return localStorage.getItem(SORT_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  };
+  const store = (s: Sort) => {
+    try {
+      localStorage.setItem(SORT_STORAGE_KEY, s);
+    } catch {
+      // 覚えられなくても、その場の並べ替えは効く
+    }
+  };
+
+  if (form && groupsEl && flat && status && count && sortNote && empty) {
+    const params = new URLSearchParams(location.search);
+    let filter: Filter = parseFilter(params, valid);
+    let sort: Sort = resolveSort(params.get("sort"), readStored());
+
+    // 段階順に戻すときの置き場所（その段階の ul）と、それぞれの並び
+    const home = new Map(items.map((li) => [li, li.parentElement as HTMLUListElement]));
+    const rank = (key: "levelRank" | "newRank") => [...items].sort((a, b) => Number(a.dataset[key]) - Number(b.dataset[key]));
+    const byLevel = rank("levelRank");
+    const byNew = rank("newRank");
+    let placed: Sort = DEFAULT_SORT;
+
+    const place = () => {
+      if (placed === sort) return;
+      if (sort === "new") for (const li of byNew) flat.append(li);
+      else for (const li of byLevel) home.get(li)!.append(li);
+      placed = sort;
+    };
 
     const render = () => {
+      place();
       let shown = 0;
       for (const li of items) {
         const ok = matches({ equations: (li.dataset.eq ?? "").split(" "), tags: (li.dataset.tags ?? "").split(" ").filter(Boolean) }, filter);
         li.hidden = !ok;
         if (ok) shown++;
       }
+      flat.hidden = sort !== "new";
+      groupsEl.hidden = sort === "new";
+      // 段階順では、絞り込みで 1 件も残らない段階の見出しを隠す
+      for (const g of groups) g.hidden = ![...g.querySelectorAll<HTMLLIElement>(".plates > li")].some((li) => !li.hidden);
+      for (const b of form.querySelectorAll<HTMLButtonElement>(".seg-btn")) b.setAttribute("aria-pressed", String(b.dataset.sort === sort));
       for (const chip of form.querySelectorAll<HTMLButtonElement>(".chip")) {
         const kind = chip.dataset.kind as keyof Filter;
         chip.setAttribute("aria-pressed", String(filter[kind].includes(chip.dataset.id ?? "")));
       }
       const all = items.length;
       count.textContent = isEmpty(filter) ? `${all} ページ` : `${all} ページ中 ${shown} ページ`;
+      sortNote.textContent = SORT_NOTES[sort];
       status.textContent = isEmpty(filter) ? "" : `${shown} 件が条件に合います。`;
       for (const b of document.querySelectorAll<HTMLButtonElement>("[data-clear]")) b.hidden = isEmpty(filter);
       empty.hidden = shown > 0;
     };
 
+    /** 並べ方と絞り込みを URL に書く（履歴は増やさない） */
+    const sync = (hash = location.hash) => {
+      const qs = queryString(sortToQuery(sort, filterToQuery(filter, new URLSearchParams(location.search))));
+      history.replaceState(null, "", `${location.pathname}${qs ? `?${qs}` : ""}${hash}`);
+    };
+
     const commit = (next: Filter) => {
       filter = next;
-      const qs = queryString(filterToQuery(filter, new URLSearchParams(location.search)));
-      history.replaceState(null, "", `${location.pathname}${qs ? `?${qs}` : ""}${location.hash}`);
+      sync();
+      render();
+    };
+
+    const setSort = (next: Sort) => {
+      sort = next;
+      store(next);
+      sync();
       render();
     };
 
     form.addEventListener("click", (ev) => {
-      const chip = (ev.target as HTMLElement).closest<HTMLButtonElement>(".chip");
+      const target = ev.target as HTMLElement;
+      const chip = target.closest<HTMLButtonElement>(".chip");
       if (chip?.dataset.kind && chip.dataset.id) commit(toggle(filter, chip.dataset.kind as keyof Filter, chip.dataset.id));
+      const seg = parseSort(target.closest<HTMLButtonElement>(".seg-btn")?.dataset.sort);
+      if (seg) setSort(seg);
     });
     for (const b of document.querySelectorAll<HTMLButtonElement>("[data-clear]")) b.addEventListener("click", () => commit({ eq: [], tag: [] }));
 
+    // 新着の行の「新しい順の一覧で見る」: ページを読み直さずに並べ替えて、一覧の見出しへ移る
+    for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-sort-link]")) {
+      a.addEventListener("click", (ev) => {
+        const next = parseSort(a.dataset.sortLink);
+        if (!next) return;
+        ev.preventDefault();
+        setSort(next);
+        sync("#phenomena");
+        document.getElementById("phenomena")?.scrollIntoView();
+        heading?.focus({ preventScroll: true });
+      });
+    }
+
+    // 覚えた並べ方で開いたときは、URL もそれに合わせる（そのまま共有できるように）
+    if (parseSort(params.get("sort")) !== (sort === DEFAULT_SORT ? null : sort)) sync();
     form.hidden = false;
     render();
   }
 </script>
 
 <script>
-  import { reachable, type PathNode } from "../site/pathway";
+  import { dependents, type PathNode } from "../site/pathway";
 
-  // 道筋の図: 札の位置から前提の線を引き、選んだ札の前提とこの先だけを濃く残す。
-  // 線は飾り（aria-hidden）で、同じ内容は各札の「前提:」の文が持つ。狭い画面（1 列）では線を引かない。
+  // 道筋の図: 札の位置から前提の線を引き、選んだ札の直接の前提とこの先だけを濃く残す。
+  // 線は飾り（aria-hidden）で、同じ内容は各札の「前提:」の文が持つ。狭い画面では図そのものを出さない（一覧の段階順が代わり）。
   const map = document.querySelector<HTMLElement>("[data-path-map]");
   const svg = document.querySelector<SVGSVGElement>("[data-path-edges]");
   if (map && svg) {
@@ -283,8 +455,21 @@ const columns = mapColumns(entries).map((col, i) => ({
     let paths: SVGPathElement[] = [];
 
     /** 列を飛ばす線が通る、札の無い横の通り道。札の上下にこれだけの余白を取り、これより狭い隙間は通らない */
-    const LANE_PAD = 8;
-    const LANE_MIN = 20;
+    const LANE_PAD = 6;
+    const LANE_MIN = 14;
+    /** 同じ列で札を飛ばす線は、列の左の外側を縦に通る。1 本目の位置と、2 本目からのずらし幅 */
+    const SIDE_OFFSET = 10;
+    const SIDE_STEP = 7;
+
+    interface Box {
+      l: number;
+      r: number;
+      t: number;
+      b: number;
+      cx: number;
+      cy: number;
+      col: number;
+    }
 
     /** 区間 [lo, hi] のうち、busy のどれにも掛からない隙間の真ん中の y の候補 */
     const freeLanes = (busy: [number, number][], lo: number, hi: number): number[] => {
@@ -301,32 +486,87 @@ const columns = mapColumns(entries).map((col, i) => ({
     const draw = () => {
       for (const p of paths) p.remove();
       paths = [];
-      if (getComputedStyle(map).display !== "grid") return;
+      if (getComputedStyle(map).display !== "grid") {
+        map.classList.remove("has-edges");
+        return;
+      }
       const box = map.getBoundingClientRect();
       svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
-      const rects = new Map(
+      const rects = new Map<string, Box>(
         cards.map((a) => {
           const r = a.getBoundingClientRect();
-          return [a.dataset.id ?? "", { l: r.left - box.left, r: r.right - box.left, t: r.top - box.top, b: r.bottom - box.top, cy: r.top + r.height / 2 - box.top }];
+          const l = r.left - box.left, t = r.top - box.top;
+          return [a.dataset.id ?? "", { l, r: l + r.width, t, b: t + r.height, cx: l + r.width / 2, cy: t + r.height / 2, col: Number(a.dataset.col) }];
         }),
       );
       const all = [...rects.values()];
-      const edges = nodes.flatMap((n) => n.data.requires.filter((r) => rects.has(r)).map((r) => ({ from: r, to: n.id })));
-      // 札の左の辺に入る線と右の辺から出る線の数。同じ列の線を、空いているほうの側に回すのに使う
-      const sideLoad = new Map(cards.map((a) => [a.dataset.id ?? "", { left: 0, right: 0 }]));
-      for (const e of edges) {
-        if (rects.get(e.from)!.r <= rects.get(e.to)!.l) {
-          sideLoad.get(e.from)!.right++;
-          sideLoad.get(e.to)!.left++;
-        }
-      }
+      const edges = nodes.flatMap((n) =>
+        n.data.requires
+          .filter((r) => rects.has(r))
+          .map((r) => {
+            const from = rects.get(r)!, to = rects.get(n.id)!;
+            const lo = Math.min(from.cy, to.cy), hi = Math.max(from.cy, to.cy);
+            // 同じ列: 間に札が無ければ縦の短い矢印、あれば列の外を回る
+            const kind =
+              from.col < to.col ? "cross" : all.some((c) => c.col === from.col && c !== from && c !== to && c.cy > lo && c.cy < hi) ? "side" : "vertical";
+            return { from: r, to: n.id, a: from, z: to, kind };
+          }),
+      );
 
+      // 札の左右の辺のどこに線をつなぐか。同じ辺につながる線は、相手の高さの順に辺を等分して分ける
+      // （1 点に集まると、別々の線が 1 本の背骨を共有して、無い前提が読めてしまう）
+      const sides = new Map<string, { key: string; other: number }[]>();
+      const attach = (id: string, side: "l" | "r", key: string, other: number) => {
+        const k = `${id}:${side}`;
+        if (!sides.has(k)) sides.set(k, []);
+        sides.get(k)!.push({ key, other });
+      };
+      // 同じ列で札を飛ばす線は、その列の左右のうち、列をまたぐ線のつながりが少ない側の外を回る
+      // （列をまたぐ線は左の辺に入り右の辺から出るので、多い側を通ると別の線の束に混ざって見える）
+      const load = new Map<number, { l: number; r: number }>();
+      const loadOf = (col: number) => load.get(col) ?? load.set(col, { l: 0, r: 0 }).get(col)!;
       for (const e of edges) {
-        const from = rects.get(e.from)!, to = rects.get(e.to)!;
+        if (e.kind !== "cross") continue;
+        loadOf(e.a.col).r++;
+        loadOf(e.z.col).l++;
+      }
+      const sideOf = (col: number): "l" | "r" => (loadOf(col).l <= loadOf(col).r ? "l" : "r");
+      edges.forEach((e, i) => {
+        if (e.kind === "cross") {
+          attach(e.from, "r", `${i}a`, e.z.cy);
+          attach(e.to, "l", `${i}z`, e.a.cy);
+        } else if (e.kind === "side") {
+          attach(e.from, sideOf(e.a.col), `${i}a`, e.z.cy);
+          attach(e.to, sideOf(e.a.col), `${i}z`, e.a.cy);
+        }
+      });
+      const portY = new Map<string, number>();
+      for (const [k, list] of sides) {
+        const b = rects.get(k.slice(0, k.lastIndexOf(":")))!;
+        list.sort((p, q) => p.other - q.other).forEach((p, j) => portY.set(p.key, b.t + ((b.b - b.t) * (j + 1)) / (list.length + 1)));
+      }
+      const sideCount = new Map<number, number>();
+      const inCol = (col: number) => all.filter((c) => c.col === col);
+
+      edges.forEach((e, i) => {
+        const { a: from, z: to } = e;
         let d: string;
-        if (from.r <= to.l) {
-          // 右の列へ: 右の辺の中ほどから出て、左の辺の中ほどへ水平に入る
-          const x1 = from.r, y1 = from.cy, x2 = to.l - 2, y2 = to.cy;
+        if (e.kind === "vertical") {
+          d = from.b <= to.t ? `M${from.cx} ${from.b} L${from.cx} ${to.t - 2}` : `M${from.cx} ${from.t} L${from.cx} ${to.b + 2}`;
+        } else if (e.kind === "side") {
+          const k = sideCount.get(from.col) ?? 0;
+          sideCount.set(from.col, k + 1);
+          // 外向き（左なら −1、右なら +1）に、列の端から少しずつずらした縦の通り道
+          const out = sideOf(from.col) === "l" ? -1 : 1;
+          const edge = out < 0 ? Math.min(...inCol(from.col).map((c) => c.l)) : Math.max(...inCol(from.col).map((c) => c.r));
+          const lx = edge + out * (SIDE_OFFSET + SIDE_STEP * k);
+          const x1 = out < 0 ? from.l : from.r, x2 = out < 0 ? to.l - 2 : to.r + 2;
+          const y1 = portY.get(`${i}a`)!, y2 = portY.get(`${i}z`)!;
+          const s = Math.sign(y2 - y1) || 1, rr = 5;
+          d = `M${x1} ${y1} H${lx - out * rr} Q${lx} ${y1} ${lx} ${y1 + s * rr} V${y2 - s * rr} Q${lx} ${y2} ${lx - out * rr} ${y2} H${x2}`;
+        } else {
+          // 右の列へ: 右の辺から出て、左の辺へ水平に入る
+          const x1 = from.r, y1 = portY.get(`${i}a`)!, x2 = to.l - 2, y2 = portY.get(`${i}z`)!;
           // 間の列にある札（線が札の下をくぐると、その札から出た線に見えるので避ける）
           const between = all.filter((c) => c.l >= from.r && c.r <= to.l);
           const lanes = freeLanes(
@@ -335,22 +575,15 @@ const columns = mapColumns(entries).map((col, i) => ({
             Math.max(...all.map((c) => c.b)) + 2 * LANE_MIN,
           );
           if (between.length === 0 || lanes.length === 0) {
-            const k = Math.max(24, (x2 - x1) / 2);
+            const k = Math.max(20, (x2 - x1) / 2);
             d = `M${x1} ${y1} C${x1 + k} ${y1} ${x2 - k} ${y2} ${x2} ${y2}`;
           } else {
             // 列を飛ばす: 間の列では札の無い高さを水平に通る
             const lane = lanes.reduce((best, y) => (Math.abs(y - y1) + Math.abs(y - y2) < Math.abs(best - y1) + Math.abs(best - y2) ? y : best));
             const ix1 = Math.min(...between.map((c) => c.l)), ix2 = Math.max(...between.map((c) => c.r));
-            const g1 = (x1 + ix1) / 2, g2 = (ix2 + x2) / 2;
+            // 列の間の溝では相手の札の近くで曲がる（溝の中ほどを通る、同じ列を回る線と離すため）
+            const g1 = x1 + (ix1 - x1) * 0.3, g2 = ix2 + (x2 - ix2) * 0.7;
             d = `M${x1} ${y1} C${g1} ${y1} ${g1} ${lane} ${ix1} ${lane} L${ix2} ${lane} C${g2} ${lane} ${g2} ${y2} ${x2} ${y2}`;
-          }
-        } else {
-          // 同じ列: 左右のうち、ほかの線がつながっていない側の外を回る
-          const lf = sideLoad.get(e.from)!, lt = sideLoad.get(e.to)!;
-          if (lf.left + lt.left <= lf.right + lt.right) {
-            d = `M${from.l} ${from.cy} C${from.l - 32} ${from.cy} ${to.l - 34} ${to.cy} ${to.l - 2} ${to.cy}`;
-          } else {
-            d = `M${from.r} ${from.cy} C${from.r + 32} ${from.cy} ${to.r + 34} ${to.cy} ${to.r + 2} ${to.cy}`;
           }
         }
         const p = document.createElementNS(NS, "path");
@@ -360,26 +593,30 @@ const columns = mapColumns(entries).map((col, i) => ({
         p.dataset.to = e.to;
         svg.append(p);
         paths.push(p);
-      }
+      });
+      map.classList.add("has-edges");
+      highlight(current);
     };
 
+    let current: string | null = null;
     const highlight = (id: string | null) => {
+      current = id;
       map.classList.toggle("is-focused", id !== null);
-      if (id === null) {
-        for (const a of cards) a.classList.remove("is-dim", "is-active");
-        for (const p of paths) p.classList.remove("is-dim");
-        return;
-      }
-      const up = reachable(nodes, id, false).add(id);
-      const down = reachable(nodes, id, true).add(id);
+      const pre = new Set(nodes.find((n) => n.id === id)?.data.requires ?? []);
+      const next = new Set(id === null ? [] : dependents(nodes, id).map((n) => n.id));
       for (const a of cards) {
         const k = a.dataset.id ?? "";
+        const rel = pre.has(k) ? "pre" : next.has(k) ? "next" : "";
         a.classList.toggle("is-active", k === id);
-        a.classList.toggle("is-dim", !up.has(k) && !down.has(k));
+        a.classList.toggle("is-dim", id !== null && k !== id && rel === "");
+        if (rel) a.dataset.rel = rel;
+        else delete a.dataset.rel;
       }
       for (const p of paths) {
-        const f = p.dataset.from ?? "", t = p.dataset.to ?? "";
-        p.classList.toggle("is-dim", !((up.has(f) && up.has(t)) || (down.has(f) && down.has(t))));
+        const on = id !== null && (p.dataset.from === id || p.dataset.to === id);
+        p.classList.toggle("is-on", on);
+        p.classList.toggle("is-dim", id !== null && !on);
+        p.setAttribute("marker-end", on ? "url(#path-arrow-on)" : "url(#path-arrow)");
       }
     };
 
