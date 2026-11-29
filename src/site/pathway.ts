@@ -21,6 +21,15 @@ export function levelLabel(level: number): string {
   return l.label;
 }
 
+/**
+ * 式を知らない読者向けに軽く見せるページか（段階 0「式なしで見る」）。現象ページの枠（PhenomenonLayout.astro）が使い、
+ * 本文をベンチより先に出す・方程式を「式で見る」にたたむ・ベンチは主な操作だけを見せる（Simulation.tsx の simple）。
+ * frontmatter に別の項目を持たず段階から決めるのは、段階 0 の定義（本文に式が無くても読める）がそのまま見せ方を決めるため。
+ */
+export function isFormulaFree(level: number): boolean {
+  return level === 0;
+}
+
 export interface PathNode {
   id: string;
   data: { level: number; requires: readonly string[]; equations: readonly string[]; published: string; linear?: boolean };

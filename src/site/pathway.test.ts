@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dependents, isEntry, isLinear, levelLabel, levelOrder, levelSections, mapColumns, pathwayErrors, splitsByLinearity, type PathNode } from "./pathway";
+import { dependents, isEntry, isFormulaFree, isLinear, levelLabel, levelOrder, levelSections, mapColumns, pathwayErrors, splitsByLinearity, type PathNode } from "./pathway";
 
 const node = (id: string, level: number, requires: string[] = [], equations: string[] = ["nls"], published = "2026-11-23"): PathNode => ({
   id,
@@ -122,5 +122,11 @@ describe("段階順", () => {
       expect(col.split ? [...col.linear, ...col.nonlinear].map((n) => n.id).sort() : inOrder).toEqual(col.split ? [...inOrder].sort() : inOrder);
       expect(col.linear.map((n) => n.id)).toEqual(inOrder.filter((id) => col.linear.some((n) => n.id === id)));
     }
+  });
+});
+
+describe("見せ方", () => {
+  it("段階 0 だけを式なしの見せ方にする", () => {
+    expect([0, 1, 2, 3].map(isFormulaFree)).toEqual([true, false, false, false]);
   });
 });
