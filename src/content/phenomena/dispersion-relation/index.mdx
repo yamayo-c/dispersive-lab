@@ -6,7 +6,7 @@ published: 2026-11-29
 equations: [linear-schrodinger, kdv, nlkg]
 tags: [dispersion, exact-solution]
 level: 1
-requires: []
+requires: [reading-spacetime]
 linear: true
 verification:
   - kind: exact
@@ -52,7 +52,7 @@ Airy 方程式は KdV 方程式 $u_t + 6uu_x + u_{xxx} = 0$ の非線形項を�
 
 ### 波数によって速さが違う
 
-上のつまみで方程式と波数 $k$ を選ぶと、線グラフに $\mathrm{Re}\,u$ が、その下の時空図の帯に山の筋が描かれます。点線の印は $t = 0$ に $x = 0$ にあった山で、速さ $\omega/k$ で動かしています。
+上のつまみで方程式と波数 $k$ を選ぶと、線グラフに $\mathrm{Re}\,u$ が、その下の時空図の帯に山の筋が描かれます（時空図の読み方は [時空図の読み方](/phenomena/reading-spacetime/)。このページでは明るさが $\mathrm{Re}\,u$ で、斜めの筋 1 本が山 1 つの動きです）。点線の印は $t = 0$ に $x = 0$ にあった山で、速さ $\omega/k$ で動かしています。
 
 - **Schrödinger**: 山の速さは $k$。波数を倍にすると速さも倍になります（「やってみる」の「波数を半分に」）。
 - **Airy**: $\omega/k = -k^2 < 0$ なので、山は **左へ** 進みます。波数が大きいほど速く、$k = 3$ では速さ 9 です。
@@ -71,7 +71,7 @@ $$
 
 と書けます。分散関係 $\omega(k)$ が分かれば、どんな初期値の動きも決まるということです。$\omega/k$ が成分ごとに違うと、成分どうしの重なり方が時間とともに変わり、波形がくずれていきます。[Gauss 波束の分散](/phenomena/gaussian-dispersion/) や [Talbot 効果](/phenomena/talbot-effect/) のページは、$\omega = k^2$ のときにこの和がどう振る舞うかを見ています。
 
-山の速さ $\omega/k$ が 1 を超える Klein–Gordon 方程式でも、波の塊（波束）は $\omega/k$ ではなく別の速さ $d\omega/dk$（群速度）で進みます。Klein–Gordon 方程式では $d\omega/dk = k/\sqrt{1+k^2}$ で、これはいつも 1 より小さくなります。
+山の速さ $\omega/k$ が 1 を超える Klein–Gordon 方程式でも、波の塊（波束）は $\omega/k$ ではなく別の速さ $d\omega/dk$（群速度）で進みます（[位相速度と群速度](/phenomena/phase-group-velocity/)）。Klein–Gordon 方程式では $d\omega/dk = k/\sqrt{1+k^2}$ で、これはいつも 1 より小さくなります。
 
 ## 計算の方法
 
