@@ -746,25 +746,39 @@ h3 {
 
 /* ===== シミュレーション（ベンチ） ===== */
 
+/*
+ * 広い画面: 左の列にステージ（線グラフ・時空図の帯）とその下の台（ずれのグラフ・読み出し）、右の列にレール。
+ * 狭い画面（60rem 以下）: ステージ → レール → 台の順に縦に積み、ステージと再生の列を画面の上に留める（下の「狭い画面のベンチ」）。
+ */
 .bench {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--rail);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "stage rail"
+    "foot rail";
   gap: 0 28px;
   align-items: start;
 }
 
-@media (max-width: 60rem) {
-  .bench {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.stage,
+.stage-foot {
+  background: var(--stage);
+  color: var(--stage-ink);
+  font-family: var(--font-ui);
 }
 
 .stage {
-  background: var(--stage);
-  color: var(--stage-ink);
-  border-radius: 3px;
-  padding: 14px 14px 12px;
-  font-family: var(--font-ui);
+  grid-area: stage;
+  border-radius: 3px 3px 0 0;
+  padding: 14px 14px 6px;
+}
+
+/* ずれのグラフと読み出し。広い画面ではステージの続きの台に見せる */
+.stage-foot {
+  grid-area: foot;
+  border-radius: 0 0 3px 3px;
+  padding: 0 14px 12px;
 }
 
 .stage-top {
@@ -878,20 +892,12 @@ h3 {
   color: var(--phase-0);
 }
 
-/* 操作のレール */
+/* 操作のレール（使う頻度の順: 再生 → 速さ → やってみる → パラメータ → 表示と保存） */
 .rail {
+  grid-area: rail;
   font-family: var(--font-ui);
   font-size: var(--step--1);
   line-height: 1.6;
-}
-
-@media (max-width: 60rem) {
-  .rail {
-    margin-top: 20px;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-    gap: 0 28px;
-  }
 }
 
 .rail fieldset {
@@ -1828,7 +1834,6 @@ h3 {
 }
 
 .drift {
-  margin-top: 6px;
   padding-top: 8px;
   border-top: 1px solid var(--stage-grid);
 }
@@ -1929,9 +1934,177 @@ kbd {
   gap: 2px;
 }
 
+/* パラメータの「既定値に戻す」は、つまみの下に小さく */
+.rail fieldset > .button.quiet {
+  margin-top: -6px;
+}
+
+/* 表示の切り替えと保存（たためる。広い画面では最初から開く） */
+.bench-more {
+  margin: 0 0 18px;
+}
+
+.bench-more > summary {
+  width: fit-content;
+  margin-bottom: 6px;
+  font-weight: 500;
+  color: var(--graphite);
+  cursor: pointer;
+}
+
+.bench-more > summary:hover {
+  color: var(--ink);
+}
+
+.bench-more fieldset {
+  margin-bottom: 10px;
+}
+
 @media (hover: none) {
   .kbd-hint {
     display: none;
+  }
+}
+
+/* ===== 狭い画面のベンチ（60rem 以下） ===== */
+
+@media (max-width: 60rem) {
+  /* 縦に積む。grid の項目は sticky がその区画の中でしか効かないので、ふつうのブロックにする */
+  .bench {
+    display: block;
+  }
+
+  .stage {
+    border-radius: 3px;
+    padding: 10px 10px 8px;
+  }
+
+  .stage-top {
+    gap: 4px 14px;
+    padding-bottom: 4px;
+  }
+
+  /* ステージ全体で画面の高さの 40〜45% ほどに収める */
+  .sim-plot {
+    aspect-ratio: auto;
+    min-height: 0;
+    height: clamp(120px, 21svh, 260px);
+  }
+
+  .sim-strip {
+    height: clamp(96px, 15svh, 220px);
+  }
+
+  .stage-foot {
+    margin-top: 4px;
+    border-radius: 3px;
+    padding: 10px 10px 12px;
+  }
+
+  .stage-foot .drift {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* 再生の 3 つのボタンは 1 行に */
+  .transport {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin: 0 0 12px;
+    padding: 8px 0;
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .transport .button,
+  .transport .button:not(.primary) {
+    flex: 1 1 0;
+    min-width: fit-content;
+    padding-left: 8px;
+    padding-right: 8px;
+    white-space: nowrap;
+  }
+
+  .transport .button.primary {
+    flex: 1.25 1 0;
+  }
+
+  .speed {
+    margin: 0 0 6px;
+  }
+
+  .presets ul {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  }
+
+  .bench-more > summary {
+    margin-bottom: 0;
+  }
+
+  .bench-more[open] > summary {
+    margin-bottom: 6px;
+  }
+}
+
+/* 画面の高さが足りるときだけ、ステージと再生の列を画面の上に留める（横向きのスマホでは留めない） */
+@media (max-width: 60rem) and (min-height: 30rem) {
+  .stage {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+  }
+
+  /* ステージの高さ（--stage-h。Simulation.tsx が測って書く）のすぐ下に留める */
+  .transport {
+    position: sticky;
+    top: var(--stage-h, 0px);
+    z-index: 3;
+  }
+}
+
+/* タッチの的は 44px 以上 */
+@media (max-width: 60rem), (pointer: coarse) {
+  .rail .button,
+  .rail .seg,
+  .preset {
+    min-height: 44px;
+  }
+
+  .rail .seg {
+    min-width: 44px;
+  }
+
+  .rail .button.quiet {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .rail fieldset > .button.quiet {
+    margin-top: -10px;
+  }
+
+  .toggles label {
+    min-height: 44px;
+  }
+
+  .bench-more > summary {
+    padding: 11px 0;
+  }
+
+  .param input[type="range"] {
+    height: 32px;
+    margin: 2px 0;
+  }
+
+  /* 履歴から戻るチップは、見た目を変えずに当たり判定だけ広げる */
+  .stage-chip {
+    position: relative;
+  }
+
+  .stage-chip::after {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
   }
 }
 

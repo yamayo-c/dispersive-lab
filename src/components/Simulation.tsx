@@ -37,12 +37,17 @@ type Show = { abs: boolean; re: boolean; im: boolean; exact: boolean; phase: boo
 /** 再生の速さ（1 回の描画で頼むコマの数の倍率） */
 const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
 
+/** ベンチを 1 列に積む幅（global.css の @media (max-width: 60rem) と揃える）。この幅ではステージを画面の上に留める */
+const NARROW = "(max-width: 60rem)";
+
 /** カーソルを当てた点の読み出し */
 type Probe = { x: number; t: number; value: number; arg?: number } | null;
 
 /**
  * 現象ページのシミュレーション部品（ベンチ）。
- * 左のステージに線グラフ・時空図の帯・保存量のずれのグラフ・読み出しの数値、右のレールに操作を置く（狭い画面では縦に積む）。
+ * 左のステージに線グラフ・時空図の帯、その下に保存量のずれのグラフと読み出しの数値、右のレールに操作を置く。
+ * レールは使う頻度の順: 再生 → 速さ → やってみる → パラメータ → 表示と保存（たためる）。
+ * 狭い画面（NARROW）では縦に積み、ステージと再生の列を画面の上に留める（sticky）。ずれのグラフと読み出しはレールの下に回す。
  * 計算は Web Worker（sim.worker.ts）で行い、ここでは描画と操作だけをする（計算の中身は変えない）。
  * パラメータは URL のクエリに保存するので、URL を共有すれば同じ実験を再現できる。
  *
@@ -63,6 +68,8 @@ export default function Simulation({ slug }: Props) {
   /** 履歴を見ている時刻（null なら最新のコマ） */
   const [viewT, setViewT] = useState<number | null>(null);
   const [probe, setProbe] = useState<Probe>(null);
+  /** 「表示と保存」を開いているか。広い画面では最初から開き、狭い画面ではたたんでおく */
+  const [moreOpen, setMoreOpen] = useState(() => !window.matchMedia(NARROW).matches);
 
   const workerRef = useRef<Worker>(null);
   const requestIdRef = useRef(0);
@@ -78,6 +85,23 @@ export default function Simulation({ slug }: Props) {
   const showReAppliedRef = useRef(false);
   const plotCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const stripCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const plotBoxRef = useRef<HTMLDivElement | null>(null);
+  const stageRoRef = useRef<ResizeObserver | null>(null);
+
+  // ステージの高さを --stage-h に書く（狭い画面で、再生の列をステージのすぐ下に留めるため）
+  const setStage = useCallback((el: HTMLDivElement | null) => {
+    stageRef.current = el;
+    stageRoRef.current?.disconnect();
+    stageRoRef.current = null;
+    if (!el) return;
+    const write = () => el.parentElement?.style.setProperty("--stage-h", `${el.offsetHeight}px`);
+    write();
+    const ro = new ResizeObserver(write);
+    ro.observe(el);
+    stageRoRef.current = ro;
+  }, []);
+  useEffect(() => () => stageRoRef.current?.disconnect(), []);
 
   // sim.ts を読み込み、URL のクエリからパラメータを復元する
   useEffect(() => {
@@ -238,6 +262,21 @@ export default function Simulation({ slug }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onPlay, onPause, onStep]);
 
+  /**
+   * 線グラフが画面に入っていなければ、ステージが画面の上に来るようにスクロールする（「やってみる」を押したとき）。
+   * 狭い画面ではステージが画面の上に留まっているので、ふつうは動かない。
+   */
+  const revealStage = () => {
+    const stage = stageRef.current;
+    const plot = plotBoxRef.current;
+    if (!stage || !plot) return;
+    const r = plot.getBoundingClientRect();
+    if (r.top >= 0 && r.bottom <= window.innerHeight) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const top = window.scrollY + stage.getBoundingClientRect().top - 12;
+    window.scrollTo({ top: Math.max(0, top), behavior: reduce ? "auto" : "smooth" });
+  };
+
   const onCopy = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -310,6 +349,8 @@ export default function Simulation({ slug }: Props) {
   const span = `${formatNum(meta.tStart)} から ${formatNum(meta.tEnd)}`;
   const swatch = (c: string): CSSProperties => ({ "--c": `var(${c})` }) as CSSProperties;
   const viewing = viewT !== null && shown.t !== frame.t;
+  /** 表示の切り替え（|u|・Re・Im・位相・厳密解）があるか */
+  const hasDisplay = !meta.real || meta.hasExact;
 
   // 保存量のずれ（と厳密解との誤差）の時系列
   const drift: DriftSeries[] = frame.stats.map((st, i) => ({
@@ -364,7 +405,7 @@ export default function Simulation({ slug }: Props) {
 
   return (
     <div className="bench">
-      <div className="stage">
+      <div className="stage" ref={setStage}>
         <div className="stage-top">
           <span className="readout-t">
             <i className="mi">t</i> = <span className="num">{shown.t.toFixed(3).replace("-", "−")}</span>
@@ -415,7 +456,7 @@ export default function Simulation({ slug }: Props) {
             )}
           </span>
         </div>
-        <div className="sim-plot">
+        <div className="sim-plot" ref={plotBoxRef}>
           <FieldPlot
             x={meta.x}
             curves={curves}
@@ -449,6 +490,130 @@ export default function Simulation({ slug }: Props) {
             ariaLabel={`時空図（横軸 x、縦軸 t、下から上へ ${span}。${meta.real || !show.phase ? "明るさが" + (meta.real ? ` ${meta.fieldLabel}` : " |u|") : "明るさが |u|、色が位相 arg u"}）。計算済みの時刻を選ぶと、そのときの解を表示する。↑↓ で時刻を動かす`}
           />
         </div>
+      </div>
+
+      <div className="rail">
+        <div className="transport">
+          <button type="button" className="button primary" onClick={playing ? onPause : onPlay} aria-keyshortcuts="Space">
+            {playing ? "一時停止" : frame.done ? "もう一度再生" : "再生"}
+          </button>
+          <button type="button" className="button" onClick={onStep} disabled={playing || frame.done} aria-keyshortcuts="ArrowRight">
+            1 コマ進める
+          </button>
+          <button type="button" className="button" onClick={onReset}>
+            最初に戻す
+          </button>
+        </div>
+        <div className="speed" role="group" aria-label="再生の速さ">
+          <span className="speed-label">速さ</span>
+          {SPEEDS.map((s) => (
+            <button key={s} type="button" className="seg" aria-pressed={speed === s} onClick={() => setSpeed(s)}>
+              ×{s}
+            </button>
+          ))}
+        </div>
+        <p className="keys">
+          <span className="kbd-hint">
+            <kbd>Space</kbd> 再生・一時停止 <kbd>→</kbd> 1 コマ。
+          </span>
+          帯を押すと、計算済みの時刻に戻って見られる。
+        </p>
+
+        {presets.length > 0 && (
+          <fieldset className="presets">
+            <legend>やってみる</legend>
+            <ul>
+              {presets.map((p) => (
+                <li key={p.label}>
+                  <button
+                    type="button"
+                    className="preset"
+                    aria-pressed={matchesPreset(p, params, defaultParams(def))}
+                    onClick={() => {
+                      setParams(presetValues(p, defaultParams(def)));
+                      revealStage();
+                    }}
+                  >
+                    <span className="preset-label">{p.label}</span>
+                    <span className="preset-note">{p.note}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        )}
+
+        {def.params.length > 0 && (
+          <fieldset>
+            <legend>パラメータ</legend>
+            {def.params.map((spec) => (
+              <ParamSlider
+                key={spec.key}
+                spec={spec}
+                value={params[spec.key] ?? spec.default}
+                onChange={(v) => setParams((p) => ({ ...p, [spec.key]: v }))}
+              />
+            ))}
+            <button
+              type="button"
+              className="button quiet"
+              onClick={() => setParams(Object.fromEntries(def.params.map((p) => [p.key, p.default])))}
+            >
+              既定値に戻す
+            </button>
+          </fieldset>
+        )}
+
+        <details className="bench-more" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
+          <summary>{hasDisplay ? "表示と保存" : "保存と共有"}</summary>
+          {hasDisplay && (
+            <fieldset>
+              <legend>表示</legend>
+              <div className="toggles">
+                {!meta.real && (
+                  <>
+                    <label>
+                      <input type="checkbox" checked={show.abs} onChange={() => toggle("abs")} />
+                      <span className="swatch" style={swatch("--plot-abs")} aria-hidden="true" /> |u|
+                    </label>
+                    <label>
+                      <input type="checkbox" checked={show.re} onChange={() => toggle("re")} />
+                      <span className="swatch" style={swatch("--plot-re")} aria-hidden="true" /> Re u
+                    </label>
+                    <label>
+                      <input type="checkbox" checked={show.im} onChange={() => toggle("im")} />
+                      <span className="swatch" style={swatch("--plot-im")} aria-hidden="true" /> Im u
+                    </label>
+                    <label>
+                      <input type="checkbox" checked={show.phase} onChange={() => toggle("phase")} />
+                      <span className="ring-key small" aria-hidden="true" /> 位相 arg u を色で表示
+                    </label>
+                  </>
+                )}
+                {meta.hasExact && (
+                  <label>
+                    <input type="checkbox" checked={show.exact} onChange={() => toggle("exact")} />
+                    <span className="swatch dashed" style={swatch("--plot-exact")} aria-hidden="true" /> 厳密解（破線）
+                  </label>
+                )}
+              </div>
+            </fieldset>
+          )}
+          <div className="param-actions">
+            <button type="button" className="button quiet" onClick={onCopy}>
+              {copied ? "コピーしました" : "この設定のリンクをコピー"}
+            </button>
+            <button type="button" className="button quiet" onClick={onSavePng}>
+              図を PNG で保存
+            </button>
+            <button type="button" className="button quiet" onClick={onSaveCsv}>
+              このコマを CSV で保存
+            </button>
+          </div>
+        </details>
+      </div>
+
+      <div className="stage-foot">
         <div className="drift">
           <p className="drift-title">保存量のずれと誤差（縦軸は対数）</p>
           <div className="drift-chart">
@@ -481,122 +646,6 @@ export default function Simulation({ slug }: Props) {
             </dd>
           </div>
         </dl>
-      </div>
-
-      <div className="rail">
-        <div className="transport">
-          <button type="button" className="button primary" onClick={playing ? onPause : onPlay} aria-keyshortcuts="Space">
-            {playing ? "一時停止" : frame.done ? "もう一度再生" : "再生"}
-          </button>
-          <button type="button" className="button" onClick={onStep} disabled={playing || frame.done} aria-keyshortcuts="ArrowRight">
-            1 コマ進める
-          </button>
-          <button type="button" className="button" onClick={onReset}>
-            最初に戻す
-          </button>
-        </div>
-        <div className="speed" role="group" aria-label="再生の速さ">
-          <span className="speed-label">速さ</span>
-          {SPEEDS.map((s) => (
-            <button key={s} type="button" className="seg" aria-pressed={speed === s} onClick={() => setSpeed(s)}>
-              ×{s}
-            </button>
-          ))}
-        </div>
-        <p className="keys">
-          <span className="kbd-hint">
-            <kbd>Space</kbd> 再生・一時停止 <kbd>→</kbd> 1 コマ。
-          </span>
-          帯を押すと、計算済みの時刻に戻って見られる。
-        </p>
-
-        {(!meta.real || meta.hasExact) && (
-          <fieldset>
-            <legend>表示</legend>
-            <div className="toggles">
-              {!meta.real && (
-                <>
-                  <label>
-                    <input type="checkbox" checked={show.abs} onChange={() => toggle("abs")} />
-                    <span className="swatch" style={swatch("--plot-abs")} aria-hidden="true" /> |u|
-                  </label>
-                  <label>
-                    <input type="checkbox" checked={show.re} onChange={() => toggle("re")} />
-                    <span className="swatch" style={swatch("--plot-re")} aria-hidden="true" /> Re u
-                  </label>
-                  <label>
-                    <input type="checkbox" checked={show.im} onChange={() => toggle("im")} />
-                    <span className="swatch" style={swatch("--plot-im")} aria-hidden="true" /> Im u
-                  </label>
-                  <label>
-                    <input type="checkbox" checked={show.phase} onChange={() => toggle("phase")} />
-                    <span className="ring-key small" aria-hidden="true" /> 位相 arg u を色で表示
-                  </label>
-                </>
-              )}
-              {meta.hasExact && (
-                <label>
-                  <input type="checkbox" checked={show.exact} onChange={() => toggle("exact")} />
-                  <span className="swatch dashed" style={swatch("--plot-exact")} aria-hidden="true" /> 厳密解（破線）
-                </label>
-              )}
-            </div>
-          </fieldset>
-        )}
-
-        {presets.length > 0 && (
-          <fieldset className="presets">
-            <legend>やってみる</legend>
-            <ul>
-              {presets.map((p) => (
-                <li key={p.label}>
-                  <button
-                    type="button"
-                    className="preset"
-                    aria-pressed={matchesPreset(p, params, defaultParams(def))}
-                    onClick={() => setParams(presetValues(p, defaultParams(def)))}
-                  >
-                    <span className="preset-label">{p.label}</span>
-                    <span className="preset-note">{p.note}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </fieldset>
-        )}
-
-        {def.params.length > 0 && (
-          <fieldset>
-            <legend>パラメータ</legend>
-            {def.params.map((spec) => (
-              <ParamSlider
-                key={spec.key}
-                spec={spec}
-                value={params[spec.key] ?? spec.default}
-                onChange={(v) => setParams((p) => ({ ...p, [spec.key]: v }))}
-              />
-            ))}
-          </fieldset>
-        )}
-
-        <div className="param-actions">
-          <button
-            type="button"
-            className="button quiet"
-            onClick={() => setParams(Object.fromEntries(def.params.map((p) => [p.key, p.default])))}
-          >
-            既定値に戻す
-          </button>
-          <button type="button" className="button quiet" onClick={onCopy}>
-            {copied ? "コピーしました" : "この設定のリンクをコピー"}
-          </button>
-          <button type="button" className="button quiet" onClick={onSavePng}>
-            図を PNG で保存
-          </button>
-          <button type="button" className="button quiet" onClick={onSaveCsv}>
-            このコマを CSV で保存
-          </button>
-        </div>
       </div>
     </div>
   );

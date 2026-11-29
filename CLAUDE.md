@@ -38,7 +38,7 @@
 - `src/solvers/` — FFT と方程式ごとの時間発展（周期境界 1 次元の Strang 分割 split-step Fourier: `i u_t + α u_xx + κ|u|²u = 0`。3 次元球対称の立方 NLS を v = r u の奇関数延長で解く `radial.ts`（基底状態 Q と適応的な時間刻みを含む）、KdV `u_t + 6uu_x + u_xxx = 0` を擬スペクトル法 + 積分因子 RK4 で解く `kdv.ts`、分散関係 ω(k) をもつ線形の方程式（線形 Schrödinger・Airy・Klein–Gordon の正の枝・移流など）を Fourier 乗数 e^{−iω(k)t} で厳密に解く `linear.ts`）。
 - `src/lib/` — 保存量（`conserved.ts`）、厳密解（`exact.ts`）、ノルム（`norms.ts`）、`sim.ts` の型と共通処理（`simulation.ts`）、`index.mdx` の frontmatter のスキーマ（`frontmatter.ts`。`content.config.ts` とテストが共用）、`equations`・`tags` の語彙（`taxonomy.ts`）、事前計算の型（`precompute.ts`）。
 - `src/components/` — React の可視化部品と、一覧の検証の種類と件数の印（`Checks.astro`）。パラメータは URL のクエリに保存する。
-  - `Simulation.tsx` が island のベンチ（ステージ + 操作のレール）。再生の速さ、1 コマ送り、キーボード操作（Space・→）、位相の色の切り替え（既定は切。|u| の単色）、PNG・CSV の保存（`exportFrame.ts`）を持つ。
+  - `Simulation.tsx` が island のベンチ（ステージ + 操作のレール + その下のずれのグラフと読み出しの台）。再生の速さ、1 コマ送り、キーボード操作（Space・→）、位相の色の切り替え（既定は切。|u| の単色）、PNG・CSV の保存（`exportFrame.ts`）を持つ。レールは使う頻度の順（再生 → 速さ → やってみる → パラメータ → 表示と保存（たためる。広い画面では開いておく））。60rem 以下では縦に積み、ステージと再生の列を画面の上に留める（sticky。ステージの高さは `--stage-h` に書く。高さ 30rem 未満では留めない）。「やってみる」を押して線グラフが画面の外なら、ステージまでスクロールする。
   - `FieldPlot.tsx` が線グラフと |u| の下の塗り。`SpacetimeStrip.tsx` は再生中に積み上がる時空図の帯で、クリック・ドラッグ・↑↓ で計算済みの時刻へ戻れる。戻るときのコマは `frameHistory.ts` が間引いて持つ（上限 32 MB）。`DriftChart.tsx` は保存量のずれと厳密解との誤差を対数目盛りで描く。
   - `sim.worker.ts` が Web Worker での計算。`PhaseDiagram.tsx` が散乱と爆発の相図。
 - `src/site/` — 一覧の絞り込み（方程式は OR、タグは AND。状態は `?eq=…&tag=…`）と関連ページ（同じ方程式 2 点・同じタグ 1 点）の規則（`filter.ts`）と、道筋（段階 `level` 0〜3 と前提 `requires`。規則・この先・図の列の並び。`pathway.ts`。DOM と zod に触れない）。トップの `<script>` と `PhenomenonLayout.astro` が使う。`pageSchema.ts` は frontmatter のスキーマ全体（`src/lib/frontmatter.ts` + `level`・`requires`。`src/lib` を変えると事前計算のハッシュが変わるので、道筋の項目はここで足す）。
