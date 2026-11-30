@@ -34,11 +34,21 @@ export interface ParamSpec {
 
 export type ParamValues = Readonly<Record<string, number>>;
 
-/** 立方 Schrödinger 方程式（線形を含む）の split-step 計算の設定 */
+/** 非線形 Schrödinger 方程式（線形・立方・5 次など）の split-step 計算の設定 */
 export interface SchrodingerSetup {
   kind: "schrodinger";
   grid: Grid1D;
   equation: SchrodingerEquation;
+  /**
+   * 打ち切りの高さ（任意）。max|u| がこれ以上になったら、tEnd の前でも計算を止める（reachedStop）。
+   * 爆発する解のように、格子で解けなくなる先を「現象」として見せないために使う。
+   */
+  stopAt?: number;
+  /**
+   * 画面に出す追加の誤差（任意）。値の絶対値を、保存量のずれと同じグラフと読み出しに出す
+   * （virial 恒等式とのずれなど、理論の式と比べた量）。
+   */
+  checks?: readonly SimCheck[];
   /** 時間刻み */
   dt: number;
   /** 描画 1 回あたりに進めるステップ数 */
@@ -55,6 +65,12 @@ export interface SchrodingerSetup {
   yRange?: readonly [number, number];
   /** 横軸の表示範囲（省略時は区間全体）。計算は区間全体で行い、表示だけを絞る */
   xRange?: readonly [number, number];
+}
+
+/** 画面に出す追加の誤差。compute(u, t) の絶対値をそのまま出す */
+export interface SimCheck {
+  label: string;
+  compute: (u: ComplexField, t: number) => number;
 }
 
 /** グラフに縦線で重ねる印（理論上の位置など） */
@@ -160,6 +176,39 @@ export interface SimSolver {
   step(nSteps?: number): void;
   /** 現在の解（実数値の方程式では虚部が 0） */
   snapshot(): ComplexField;
+}
+
+/** max_j |u_j| */
+export function supNorm(u: ComplexField): number {
+  let m = 0;
+  for (let j = 0; j < u.re.length; j++) m = Math.max(m, Math.hypot(u.re[j]!, u.im[j]!));
+  return m;
+}
+
+/** 設定の打ち切りの高さ（stopAt）に達したか。stopAt の無い設定では常に false */
+export function reachedStop(setup: SimSetup, u: ComplexField): boolean {
+  return setup.kind === "schrodinger" && setup.stopAt !== undefined && supNorm(u) >= setup.stopAt;
+}
+
+/**
+ * solver を最大 steps ステップ進める。設定に打ち切りの高さ（stopAt）があれば 1 ステップごとに max|u| を確かめ、
+ * 達したらそこで止める。進めたステップ数と、打ち切ったかを返す。
+ */
+export function advance(setup: SimSetup, solver: SimSolver, steps: number): { steps: number; stopped: boolean } {
+  if (setup.kind !== "schrodinger" || setup.stopAt === undefined) {
+    solver.step(steps);
+    return { steps, stopped: false };
+  }
+  const nls = solver as SchrodingerSplitStep;
+  const limit = setup.stopAt * setup.stopAt;
+  for (let s = 0; s < steps; s++) {
+    nls.step(1);
+    const { re, im } = nls;
+    for (let j = 0; j < re.length; j++) {
+      if (re[j]! * re[j]! + im[j]! * im[j]! >= limit) return { steps: s + 1, stopped: true };
+    }
+  }
+  return { steps, stopped: false };
 }
 
 /** 型を付けるための恒等関数 */

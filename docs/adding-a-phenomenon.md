@@ -25,6 +25,9 @@ src/content/phenomena/<slug>/
 - `setup(params)`: パラメータから計算の設定を返す。
   - `grid`: `makeGrid(n, L)`。n は 2 のべき。区間は `[-L/2, L/2)`。
   - `equation`: 今は `i u_t + α u_xx + κ|u|²u = 0` の `{ alpha, kappa }` だけ（κ = 0 で線形、κ > 0 で focusing、κ < 0 で defocusing）。
+    - `sigma`（任意、正の整数）で非線形項を `κ|u|^{2σ}u` にできる（省略時 σ = 1 の立方。1 次元の 5 次 = L² 臨界は σ = 2。見本は `src/content/phenomena/quintic-nls-blowup/`）。
+    - 爆発する解のように格子で解けなくなる先を見せないときは、`stopAt`（max|u| の打ち切りの高さ）を書く。達したら tEnd の前でも止め、グラフに「打ち切り」の印を出す（時空図とサムネイルもそこまで）。打ち切りの高さは、格子点と時間刻みを細かくしても達する時刻が変わらない範囲にして、`verify.test.ts` で確かめる。
+    - `checks`（任意）に `{ label, compute(u, t) }` を並べると、その絶対値を保存量のずれと同じグラフと読み出しに出す（virial 恒等式とのずれなど）。
   - KdV 方程式 `u_t + 6uu_x + u_xxx = 0`（実数値）は `kind: "kdv"` にする（`equation` は無く、`initial`・`exact` は実数を返す）。`tStart` で計算を始める時刻を、`markers` でグラフに重ねる縦線の印を指定できる。見本は `src/content/phenomena/kdv-two-soliton/`。
   - 分散関係 ω(k) だけで決まる線形の方程式（平面波 e^{i(kx − ωt)} が解になるもの。Airy `u_t + u_xxx = 0` の ω = −k³、Klein–Gordon の正の枝 ω = √(1 + k²) など）は `kind: "linear"` にして `omega: (k) => …` を渡す（`equation` は無い。src/solvers/linear.ts が各 Fourier 係数に e^{−iω(k)t} を掛ける）。`view: "re"` で実部 Re u を実数の場として描き（時空図・サムネイルも Re u）、`showRe: true` で線グラフに最初から Re u を出す。見本は `src/content/phenomena/dispersion-relation/`。
   - sine-Gordon 方程式 `u_tt − u_xx + sin u = 0`（実数値）は `kind: "sine-gordon"` にする（`initial(x)` は `[u, u_t]`、`exact` は u だけを返す）。キンクのように端から端まで u が 2π の整数倍だけ増える解は、その倍数を `winding` に書く（solver が直線を引いた周期関数で計算する）。`tStart` と `markers` は KdV と同じ。時空図と線グラフの塗りの明るさは |u|（u が負の側にも振れるため）。見本は `src/content/phenomena/sine-gordon-kinks/`。

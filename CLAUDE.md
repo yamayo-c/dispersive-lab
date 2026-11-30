@@ -35,7 +35,7 @@
 
 ## 構成
 
-- `src/solvers/` — FFT と方程式ごとの時間発展（周期境界 1 次元の Strang 分割 split-step Fourier: `i u_t + α u_xx + κ|u|²u = 0`。3 次元球対称の立方 NLS を v = r u の奇関数延長で解く `radial.ts`（基底状態 Q と適応的な時間刻みを含む）、KdV `u_t + 6uu_x + u_xxx = 0` を擬スペクトル法 + 積分因子 RK4 で解く `kdv.ts`、分散関係 ω(k) をもつ線形の方程式（線形 Schrödinger・Airy・Klein–Gordon の正の枝・移流など）を Fourier 乗数 e^{−iω(k)t} で厳密に解く `linear.ts`、sine-Gordon `u_tt − u_xx + sin u = 0` を Fourier スペクトル法 + 4 次の Yoshida 合成の分割法（線形 Klein–Gordon の厳密な流れと sin の項）で解き、キンクの巻き数を直線を引いて周期化する `sineGordon.ts`）。
+- `src/solvers/` — FFT と方程式ごとの時間発展（周期境界 1 次元の Strang 分割 split-step Fourier: `i u_t + α u_xx + κ|u|^{2σ}u = 0`（σ は省略時 1。設定の `stopAt` で max|u| が閾値に達したら打ち切る）。3 次元球対称の立方 NLS を v = r u の奇関数延長で解く `radial.ts`（基底状態 Q と適応的な時間刻みを含む）、KdV `u_t + 6uu_x + u_xxx = 0` を擬スペクトル法 + 積分因子 RK4 で解く `kdv.ts`、分散関係 ω(k) をもつ線形の方程式（線形 Schrödinger・Airy・Klein–Gordon の正の枝・移流など）を Fourier 乗数 e^{−iω(k)t} で厳密に解く `linear.ts`、sine-Gordon `u_tt − u_xx + sin u = 0` を Fourier スペクトル法 + 4 次の Yoshida 合成の分割法（線形 Klein–Gordon の厳密な流れと sin の項）で解き、キンクの巻き数を直線を引いて周期化する `sineGordon.ts`）。
 - `src/lib/` — 保存量（`conserved.ts`）、厳密解（`exact.ts`）、ノルム（`norms.ts`）、`sim.ts` の型と共通処理（`simulation.ts`）、`index.mdx` の frontmatter のスキーマ（`frontmatter.ts`。`content.config.ts` とテストが共用）、`equations`・`tags` の語彙（`taxonomy.ts`）、事前計算の型（`precompute.ts`）。
 - `src/components/` — React の可視化部品と、一覧の検証の種類と件数の印（`Checks.astro`）。パラメータは URL のクエリに保存する。
   - `Simulation.tsx` が island のベンチ（ステージ + 操作のレール + その下のずれのグラフと読み出しの台）。再生の速さ、1 コマ送り、キーボード操作（Space・→）、位相の色の切り替え（既定は切。|u| の単色）、PNG・CSV の保存（`exportFrame.ts`）を持つ。レールは使う頻度の順（再生 → 速さ → やってみる → パラメータ → 表示と保存（たためる。広い画面では開いておく））。60rem 以下では縦に積み、ステージと再生の列を画面の上に留める（sticky。ステージの高さは `--stage-h` に書く。高さ 30rem 未満では留めない）。「やってみる」を押して線グラフが画面の外なら、ステージまでスクロールする。

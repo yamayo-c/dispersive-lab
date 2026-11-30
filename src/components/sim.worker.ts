@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { kdvEnergy, kdvIntegral, kdvL2, mass, relativeDrift, schrodingerEnergy, sineGordonEnergy } from "../lib/conserved";
 import { relativeL2Error, supDistance } from "../lib/norms";
-import { createSolver, fieldLabel, isRealView, sampleExact, totalSteps, viewRange, type SimSetup, type SimSolver } from "../lib/simulation";
+import { advance, createSolver, fieldLabel, reachedStop, isRealView, sampleExact, totalSteps, viewRange, type SimSetup, type SimSolver } from "../lib/simulation";
 import { FFT } from "../solvers/fft";
 import type { SineGordonSolver } from "../solvers/sineGordon";
 import { absBrightness } from "../viz/runSpacetime";
@@ -24,6 +24,8 @@ interface State {
   initialValues: number[];
   stepsDone: number;
   stepsTotal: number;
+  /** 打ち切りの高さ（stopAt）に達して止めたか */
+  stopped: boolean;
 }
 
 let state: State | undefined;
@@ -91,6 +93,13 @@ function makeFrame(s: State): Frame {
     if (setup.kind === "sine-gordon") stats.push({ label: "厳密解との最大誤差", value: formatSci(supDistance(u, exact)) });
     else stats.push({ label: "厳密解との相対 L² 誤差", value: formatSci(relativeL2Error(setup.grid, u, exact)) });
   }
+  if (setup.kind === "schrodinger" && setup.checks) {
+    for (const c of setup.checks) stats.push({ label: c.label, value: formatSci(Math.abs(c.compute(u, solver.t))) });
+  }
+  const markers = [...(setup.markers?.(solver.t) ?? [])];
+  if (s.stopped && setup.kind === "schrodinger") {
+    markers.push({ x: peakPosition(setup.grid, u), label: `max|u| ≥ ${setup.stopAt} で打ち切り（この先は格子で解けない）` });
+  }
   return {
     t: solver.t,
     re: u.re,
@@ -98,9 +107,24 @@ function makeFrame(s: State): Frame {
     exactRe: exact?.re,
     exactIm: exact?.im,
     stats,
-    markers: setup.markers?.(solver.t),
-    done: s.stepsDone >= s.stepsTotal,
+    markers: markers.length > 0 ? markers : undefined,
+    done: s.stopped || s.stepsDone >= s.stepsTotal,
   };
+}
+
+/** |u| が最大になる格子点の位置 */
+function peakPosition(grid: SimSetup["grid"], u: ComplexField): number {
+  const x = gridPoints(grid);
+  let jMax = 0;
+  let m = -1;
+  for (let j = 0; j < x.length; j++) {
+    const v = u.re[j]! * u.re[j]! + u.im[j]! * u.im[j]!;
+    if (v > m) {
+      m = v;
+      jMax = j;
+    }
+  }
+  return x[jMax]!;
 }
 
 function autoRange(setup: SimSetup): readonly [number, number] {
@@ -137,6 +161,7 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
         initialValues: quantities.map((q) => q.compute(u0)),
         stepsDone: 0,
         stepsTotal: totalSteps(setup),
+        stopped: reachedStop(setup, u0),
       };
       post({
         type: "ready",
@@ -156,9 +181,10 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
       });
     } else if (req.type === "advance") {
       if (!state) throw new Error("init より前に advance が来た");
-      const steps = Math.min(state.setup.stepsPerFrame, state.stepsTotal - state.stepsDone);
-      state.solver.step(steps);
+      const wanted = state.stopped ? 0 : Math.min(state.setup.stepsPerFrame, state.stepsTotal - state.stepsDone);
+      const { steps, stopped } = advance(state.setup, state.solver, wanted);
       state.stepsDone += steps;
+      state.stopped ||= stopped;
       post({ type: "frame", requestId: req.requestId, frame: makeFrame(state) });
     }
   } catch (e) {
