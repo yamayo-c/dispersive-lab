@@ -1,6 +1,6 @@
 import { FFT, wavenumbers } from "../solvers/fft";
 import { gridSpacing, type ComplexField, type Grid1D } from "../solvers/grid";
-import type { SchrodingerEquation } from "../solvers/schrodinger";
+import { nonlinearPower, type SchrodingerEquation } from "../solvers/schrodinger";
 
 /**
  * 質量  M[u] = ∫ |u|² dx。
@@ -42,10 +42,11 @@ export function momentum(grid: Grid1D, u: ComplexField, fft: FFT = new FFT(grid.
 }
 
 /**
- * i u_t + α u_xx + κ|u|²u = 0 のエネルギー（Hamiltonian）
+ * i u_t + α u_xx + κ|u|^{2σ}u = 0 のエネルギー（Hamiltonian）
  *
- *     E[u] = ∫ ( α |u_x|² − (κ/2) |u|⁴ ) dx.
+ *     E[u] = ∫ ( α |u_x|² − κ/(σ+1) |u|^{2σ+2} ) dx.
  *
+ * σ = 1（立方）では ∫ ( α |u_x|² − (κ/2) |u|⁴ ) dx。
  * i u_t = δE/δū の形になっていて、滑らかな解では時間によらない。
  */
 export function schrodingerEnergy(
@@ -54,13 +55,29 @@ export function schrodingerEnergy(
   eq: SchrodingerEquation,
   fft: FFT = new FFT(grid.n),
 ): number {
-  let quartic = 0;
+  const sigma = nonlinearPower(eq);
+  let potential = 0;
   for (let j = 0; j < grid.n; j++) {
     const r2 = u.re[j]! * u.re[j]! + u.im[j]! * u.im[j]!;
-    quartic += r2 * r2;
+    potential += sigma === 1 ? r2 * r2 : r2 ** (sigma + 1);
   }
-  quartic *= gridSpacing(grid);
-  return eq.alpha * gradientNormSquared(grid, u, fft) - (eq.kappa / 2) * quartic;
+  potential *= gridSpacing(grid);
+  return eq.alpha * gradientNormSquared(grid, u, fft) - (eq.kappa / (sigma + 1)) * potential;
+}
+
+/**
+ * 分散（2 次のモーメント）V[u] = ∫ x² |u|² dx。x は区間 [xMin, xMin + L) の格子点の座標そのもの
+ * （周期的に折り返さない）なので、解が区間の端で十分小さいときだけ意味がある。
+ * i u_t + α u_xx + κ|u|^{2σ}u = 0 の解では V'(t) = 4α Im ∫ x ū u_x dx（virial 恒等式の 1 段目）。
+ */
+export function variance(grid: Grid1D, u: ComplexField): number {
+  const dx = gridSpacing(grid);
+  let s = 0;
+  for (let j = 0; j < grid.n; j++) {
+    const x = grid.xMin + j * dx;
+    s += x * x * (u.re[j]! * u.re[j]! + u.im[j]! * u.im[j]!);
+  }
+  return s * dx;
 }
 
 /** 基準値 ref からの相対的なずれ |q − ref| / |ref|（ref = 0 のときは絶対値） */

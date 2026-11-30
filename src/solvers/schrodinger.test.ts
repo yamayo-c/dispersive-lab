@@ -139,3 +139,47 @@ describe("Strang 分割の split-step Fourier 法", () => {
     });
   });
 });
+
+describe("5 次の NLS（σ = 2）", () => {
+  // i u_t + u_xx + |u|⁴u = 0 の定在波 e^{it}Q(x)、Q = (3 sech² 2x)^{1/4} をガリレイ変換で速度 v で動かした解
+  //   u(x, t) = Q(x − vt) exp(i(vx/2 − v²t/4 + t)).
+  // 周期 L = 40 で搬送波が周期的になるよう vL/2 = 2π、つまり v = π/10。Q の裾は |x| = 20 で 4e-9。
+  const QUINTIC: SchrodingerEquation = { alpha: 1, kappa: 1, sigma: 2 };
+  const grid = makeGrid(512, 40);
+  const v = Math.PI / 10;
+  const q = (x: number) => Math.pow(3, 0.25) / Math.sqrt(Math.cosh(2 * x));
+  const wrap = (y: number) => y - 40 * Math.floor((y + 20) / 40);
+  const exactAt = (t: number) =>
+    sampleField(grid, (x) => {
+      const phase = (v * x) / 2 - (v * v * t) / 4 + t;
+      const a = q(wrap(x - v * t));
+      return [a * Math.cos(phase), a * Math.sin(phase)];
+    });
+
+  it("σ は正の整数だけを受け付ける", () => {
+    expect(() => new SchrodingerSplitStep(grid, { ...QUINTIC, sigma: 0 }, 0.01)).toThrow();
+    expect(() => new SchrodingerSplitStep(grid, { ...QUINTIC, sigma: 1.5 }, 0.01)).toThrow();
+  });
+
+  it("[厳密解] 動く定在波と t = 4 で一致し、時間刻みを半分にすると誤差がおよそ 1/4 になる。質量は 1e-12、エネルギーは 1e-6 以内で保たれる", () => {
+    const dts = [0.002, 0.001, 0.0005];
+    const exact = exactAt(4);
+    const solvers = dts.map((dt) => evolve(grid, QUINTIC, dt, exactAt(0), 4));
+    const errors = solvers.map((s) => relativeL2Error(grid, s.snapshot(), exact));
+    const p = orders(errors);
+    const u0 = exactAt(0);
+    const u = solvers[solvers.length - 1]!.snapshot();
+    const dm = relativeDrift(mass(grid, u), mass(grid, u0));
+    const de = relativeDrift(schrodingerEnergy(grid, u, QUINTIC), schrodingerEnergy(grid, u0, QUINTIC));
+    console.info(
+      `5 次 NLS の定在波: 誤差 ${errors.map((e) => e.toExponential(3)).join(", ")} / 次数 ${p.map((o) => o.toFixed(3)).join(", ")} / 質量 ${dm.toExponential(2)} / エネルギー ${de.toExponential(2)}`,
+    );
+    expect(errors[errors.length - 1]!).toBeLessThan(2e-4);
+    for (const o of p) {
+      expect(o).toBeGreaterThan(1.9);
+      expect(o).toBeLessThan(2.1);
+    }
+    expect(dm).toBeLessThan(1e-12);
+    expect(de).toBeLessThan(1e-6);
+  });
+});

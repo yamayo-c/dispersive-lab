@@ -2,17 +2,25 @@ import { FFT, wavenumbers } from "./fft";
 import type { ComplexField, Grid1D } from "./grid";
 
 /**
- * 1 次元の立方 Schrödinger 方程式
+ * 1 次元の非線形 Schrödinger 方程式
  *
- *     i u_t + α u_xx + κ |u|² u = 0,   x ∈ 周期区間
+ *     i u_t + α u_xx + κ |u|^{2σ} u = 0,   x ∈ 周期区間
  *
  * の係数。κ = 0 で線形 Schrödinger、κ > 0 で focusing、κ < 0 で defocusing。
+ * σ を省くと σ = 1（立方 NLS）。1 次元では σ = 2（5 次）が L² 臨界。
  */
 export interface SchrodingerEquation {
   /** 分散の係数 α（> 0） */
   alpha: number;
   /** 非線形項の係数 κ */
   kappa: number;
+  /** 非線形項の次数 σ（|u|^{2σ}u。省略時は 1 = 立方。正の整数） */
+  sigma?: number;
+}
+
+/** 非線形項の次数 σ（省略時は 1） */
+export function nonlinearPower(eq: SchrodingerEquation): number {
+  return eq.sigma ?? 1;
 }
 
 /**
@@ -20,7 +28,7 @@ export interface SchrodingerEquation {
  *
  * 1 ステップ（刻み h）は  N(h/2) ∘ L(h) ∘ N(h/2)。
  *   - L(h): 線形部分 i u_t + α u_xx = 0 を Fourier 空間で厳密に解く（û_k ↦ e^{-iαk²h} û_k）。
- *   - N(h): 非線形部分 i u_t + κ|u|²u = 0 を各点で厳密に解く（|u| が保存されるので u ↦ e^{iκ|u|²h} u）。
+ *   - N(h): 非線形部分 i u_t + κ|u|^{2σ}u = 0 を各点で厳密に解く（|u| が保存されるので u ↦ e^{iκ|u|^{2σ}h} u）。
  * どちらも厳密なので、時間方向の誤差は分割だけから来て O(h²)、空間方向はスペクトル精度。
  * 各部分がそれぞれ L² ノルムを保つので、質量 ∫|u|² は丸め誤差の範囲で保存される。
  *
@@ -43,6 +51,8 @@ export class SchrodingerSplitStep {
 
   constructor(grid: Grid1D, equation: SchrodingerEquation, dt: number) {
     if (!(dt > 0)) throw new Error(`時間刻みは正にする: dt = ${dt}`);
+    const sigma = nonlinearPower(equation);
+    if (!Number.isInteger(sigma) || sigma < 1) throw new Error(`非線形項の次数 σ は正の整数にする: σ = ${sigma}`);
     this.grid = grid;
     this.equation = equation;
     this.dt = dt;
@@ -100,10 +110,12 @@ export class SchrodingerSplitStep {
   private nonlinearStep(h: number): void {
     const { re, im } = this;
     const kh = this.equation.kappa * h;
+    const sigma = nonlinearPower(this.equation);
     for (let j = 0; j < re.length; j++) {
       const a = re[j]!;
       const b = im[j]!;
-      const phase = kh * (a * a + b * b);
+      const r2 = a * a + b * b;
+      const phase = kh * (sigma === 1 ? r2 : sigma === 2 ? r2 * r2 : r2 ** sigma);
       const c = Math.cos(phase);
       const s = Math.sin(phase);
       re[j] = a * c - b * s;

@@ -1,4 +1,4 @@
-import { createSolver, isRealView, startTime, totalSteps, viewRange, type SimSetup } from "../lib/simulation";
+import { advance, createSolver, isRealView, startTime, totalSteps, viewRange, type SimSetup } from "../lib/simulation";
 import { gridSpacing } from "../solvers/grid";
 import { Spacetime } from "./spacetime";
 
@@ -28,6 +28,7 @@ export function spacetimeFor(setup: SimSetup, width: number, height: number, xRa
 /**
  * ページと同じ設定で solver を最後まで回し、時空図を作る（ビルド時のサムネイル用）。
  * 計算は sim.ts の setup そのままで、行の数だけコマを取り出して並べる。
+ * 打ち切りの高さ（stopAt）に達したら、そこから上の行は描かない（格子で解けない先を見せない）。
  */
 export function runSpacetime(setup: SimSetup, width: number, height: number, xRange?: readonly [number, number]): Spacetime {
   const st = spacetimeFor(setup, width, height, xRange);
@@ -39,8 +40,13 @@ export function runSpacetime(setup: SimSetup, width: number, height: number, xRa
   for (let row = 1; row < height; row++) {
     const target = Math.round((total * row) / (height - 1));
     if (target > done) {
-      solver.step(target - done);
-      done = target;
+      const r = advance(setup, solver, target - done);
+      done += r.steps;
+      if (r.stopped) {
+        u = solver.snapshot();
+        st.add(solver.t, u.re, u.im);
+        break;
+      }
     }
     u = solver.snapshot();
     st.add(solver.t, u.re, u.im);
