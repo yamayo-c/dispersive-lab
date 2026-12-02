@@ -166,7 +166,8 @@ describe("KdV の 2 ソリトン衝突と位相のずれ", () => {
       console.info(`kdv-two-soliton k₁ = ${p.k1}, k₂ = ${p.k2}: N = 1024 と 2048 の相対差 = ${diff.toExponential(3)}`);
       expect(diff).toBeLessThan(1e-4);
     }
-  });
+    // N = 2048 の計算は CI で 60 秒の既定の上限に届くことがある（2026-12-01 の main の CI で 70.9 秒）
+  }, 300_000);
 
   for (const p of ALL) {
     it(`[収束] k₁ = ${p.k1}, k₂ = ${p.k2}: 格子点・時間刻みをそれぞれ半分にしても、2 つのソリトンが形を保って抜け、位相シフトが理論値どおりという結論は変わらない`, () => {

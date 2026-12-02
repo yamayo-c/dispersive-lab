@@ -1,0 +1,21 @@
+---
+title: 2 次元 focusing NLS の爆発と Townes 解
+summary: 2 次元の focusing 立方非線形 Schrödinger 方程式は 1 次元の 5 次と同じく L² 臨界で、質量が Townes 解 R の質量より小さければ爆発しない。Gauss 型の初期値の振幅を動かして、質量がしきい値を超えても爆発しない例・エネルギーが正でも爆発する例を見比べ、集中していく形を縮めると R に近づくこと、擬等角変換で作った厳密な爆発解と数値解が重なることを確かめる。
+equation: i\,\partial_t u + \Delta u + |u|^2 u = 0, \qquad x \in (\mathbb{R}/20\mathbb{Z})^2
+published: 2026-12-02
+equations: [nls]
+tags: [blowup, exact-solution]
+level: 3
+requires: [quintic-nls-blowup]
+verification:
+  - kind: exact
+    description: "{{EXACT}}"
+  - kind: convergence
+    description: "{{CONV_EXACT}}"
+  - kind: convergence
+    description: "{{CONV_GAUSS}}"
+  - kind: conservation
+    description: "{{CONS}}"
+---
+
+{{BODY}}

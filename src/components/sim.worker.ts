@@ -4,6 +4,7 @@ import { relativeL2Error, supDistance } from "../lib/norms";
 import { advance, createSolver, fieldLabel, reachedStop, isRealView, sampleExact, totalSteps, viewRange, type SimSetup, type SimSolver } from "../lib/simulation";
 import { FFT } from "../solvers/fft";
 import type { SineGordonSolver } from "../solvers/sineGordon";
+import type { CubicNLS2D } from "../solvers/nls2d";
 import { absBrightness } from "../viz/runSpacetime";
 import { gridPoints, type ComplexField } from "../solvers/grid";
 import { loadSim } from "./simModules";
@@ -37,6 +38,14 @@ function formatSci(v: number): string {
 }
 
 function quantitiesFor(setup: SimSetup, solver: SimSolver): Quantity[] {
+  if (setup.kind === "nls2d") {
+    // 2 次元の場は solver が持つ（snapshot は x 軸の断面だけ）ので、solver から直接計算する
+    const nls2 = solver as CubicNLS2D;
+    return [
+      { label: "質量 ∫|u|² dx dy の相対変化", compute: () => nls2.mass() },
+      { label: "エネルギーの相対変化", compute: () => nls2.energy() },
+    ];
+  }
   const fft = new FFT(setup.grid.n);
   if (setup.kind === "sine-gordon") {
     // エネルギーには u_t も要るので、solver から直接読む（snapshot は u だけ）
@@ -88,7 +97,10 @@ function makeFrame(s: State): Frame {
     const d = setup.kind === "kdv" && i === 0 ? Math.abs(v - v0) : relativeDrift(v, v0);
     return { label: q.label, value: formatSci(d) };
   });
-  if (exact) {
+  if (exact && setup.kind === "nls2d") {
+    const ex = setup.exact!;
+    stats.push({ label: "厳密解との相対 L² 誤差（2 次元）", value: formatSci((solver as CubicNLS2D).relativeErrorTo((x, y) => ex(x, y, solver.t))) });
+  } else if (exact) {
     // sine-Gordon のブリーザーは u ≡ 0 になる時刻があり、相対誤差は割る数が 0 に近づくので、最大誤差（絶対値）を出す
     if (setup.kind === "sine-gordon") stats.push({ label: "厳密解との最大誤差", value: formatSci(supDistance(u, exact)) });
     else stats.push({ label: "厳密解との相対 L² 誤差", value: formatSci(relativeL2Error(setup.grid, u, exact)) });
@@ -96,8 +108,11 @@ function makeFrame(s: State): Frame {
   if (setup.kind === "schrodinger" && setup.checks) {
     for (const c of setup.checks) stats.push({ label: c.label, value: formatSci(Math.abs(c.compute(u, solver.t))) });
   }
+  if (setup.kind === "nls2d" && setup.checks) {
+    for (const c of setup.checks) stats.push({ label: c.label, value: formatSci(Math.abs(c.compute(solver as CubicNLS2D, solver.t))) });
+  }
   const markers = [...(setup.markers?.(solver.t) ?? [])];
-  if (s.stopped && setup.kind === "schrodinger") {
+  if (s.stopped && (setup.kind === "schrodinger" || setup.kind === "nls2d")) {
     markers.push({ x: peakPosition(setup.grid, u), label: `max|u| ≥ ${setup.stopAt} で打ち切り（この先は格子で解けない）` });
   }
   return {
@@ -136,6 +151,9 @@ function autoRange(setup: SimSetup): readonly [number, number] {
       m = Math.max(m, Math.abs(setup.initial(xi)));
     } else if (setup.kind === "sine-gordon") {
       m = Math.max(m, Math.abs(setup.initial(xi)[0]));
+    } else if (setup.kind === "nls2d") {
+      const [a, b] = setup.initial(xi, 0);
+      m = Math.max(m, Math.hypot(a, b));
     } else {
       const [a, b] = setup.initial(xi);
       m = Math.max(m, Math.hypot(a, b));
@@ -161,7 +179,7 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
         initialValues: quantities.map((q) => q.compute(u0)),
         stepsDone: 0,
         stepsTotal: totalSteps(setup),
-        stopped: reachedStop(setup, u0),
+        stopped: reachedStop(setup, solver),
       };
       post({
         type: "ready",

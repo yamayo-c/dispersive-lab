@@ -1,6 +1,7 @@
 import { gridPoints, sampleField, type ComplexField, type Grid1D } from "../solvers/grid";
 import { KdvSolver } from "../solvers/kdv";
 import { LinearDispersive } from "../solvers/linear";
+import { CubicNLS2D } from "../solvers/nls2d";
 import { SchrodingerSplitStep, type SchrodingerEquation } from "../solvers/schrodinger";
 import { SineGordonSolver } from "../solvers/sineGordon";
 
@@ -167,8 +168,46 @@ export interface SineGordonSetup {
   yRange?: readonly [number, number];
 }
 
+/**
+ * 2 次元の立方 Schrödinger 方程式 i u_t + αΔu + κ|u|²u = 0 を周期の正方形 [xMin, xMin + L)² で split-step Fourier 法で解く計算の設定。
+ * src/solvers/nls2d.ts の CubicNLS2D。画面（線グラフ・時空図・サムネイル）には x 軸（y = 0）の上の断面 u(x, 0, t) を出す。
+ * 保存量・打ち切り・厳密解との誤差は 2 次元の場全体で測る。
+ */
+export interface Schrodinger2DSetup {
+  kind: "nls2d";
+  /** x・y 共通の格子（正方形） */
+  grid: Grid1D;
+  equation: { alpha: number; kappa: number };
+  /** 打ち切りの高さ（任意）。2 次元の場全体の max|u| がこれ以上になったら止める（SchrodingerSetup の stopAt と同じ） */
+  stopAt?: number;
+  /** 画面に出す追加の誤差（任意）。2 次元の場を持つ solver から計算する */
+  checks?: readonly Sim2DCheck[];
+  /** 時間刻み */
+  dt: number;
+  /** 描画 1 回あたりに進めるステップ数 */
+  stepsPerFrame: number;
+  /** ここまで進めたら止める時刻（dt の整数倍にする） */
+  tEnd: number;
+  /** 初期値 u₀(x, y) = [Re, Im] */
+  initial: (x: number, y: number) => readonly [number, number];
+  /** 厳密解がある場合 u(x, y, t) = [Re, Im]。断面を描画に重ね、2 次元の相対 L² 誤差を表示する */
+  exact?: (x: number, y: number, t: number) => readonly [number, number];
+  /** 時刻 t でグラフに重ねる縦線の印（任意） */
+  markers?: (t: number) => readonly Marker[];
+  /** 縦軸の表示範囲（省略時は初期値の断面の最大値から決める） */
+  yRange?: readonly [number, number];
+  /** 横軸の表示範囲（省略時は区間全体） */
+  xRange?: readonly [number, number];
+}
+
+/** 2 次元の計算の追加の誤差。compute(solver, t) の絶対値をそのまま出す */
+export interface Sim2DCheck {
+  label: string;
+  compute: (solver: CubicNLS2D, t: number) => number;
+}
+
 /** 方程式の種類が増えたらここに union で足す */
-export type SimSetup = SchrodingerSetup | KdvSetup | LinearSetup | SineGordonSetup;
+export type SimSetup = SchrodingerSetup | KdvSetup | LinearSetup | SineGordonSetup | Schrodinger2DSetup;
 
 /** 時間発展の solver に共通の操作 */
 export interface SimSolver {
@@ -186,8 +225,9 @@ export function supNorm(u: ComplexField): number {
 }
 
 /** 設定の打ち切りの高さ（stopAt）に達したか。stopAt の無い設定では常に false */
-export function reachedStop(setup: SimSetup, u: ComplexField): boolean {
-  return setup.kind === "schrodinger" && setup.stopAt !== undefined && supNorm(u) >= setup.stopAt;
+export function reachedStop(setup: SimSetup, solver: SimSolver): boolean {
+  if (setup.kind === "nls2d") return setup.stopAt !== undefined && (solver as CubicNLS2D).supNorm() >= setup.stopAt;
+  return setup.kind === "schrodinger" && setup.stopAt !== undefined && supNorm(solver.snapshot()) >= setup.stopAt;
 }
 
 /**
@@ -195,6 +235,14 @@ export function reachedStop(setup: SimSetup, u: ComplexField): boolean {
  * 達したらそこで止める。進めたステップ数と、打ち切ったかを返す。
  */
 export function advance(setup: SimSetup, solver: SimSolver, steps: number): { steps: number; stopped: boolean } {
+  if (setup.kind === "nls2d" && setup.stopAt !== undefined) {
+    const nls2 = solver as CubicNLS2D;
+    for (let s = 0; s < steps; s++) {
+      nls2.step(1);
+      if (nls2.supNorm() >= setup.stopAt) return { steps: s + 1, stopped: true };
+    }
+    return { steps, stopped: false };
+  }
   if (setup.kind !== "schrodinger" || setup.stopAt === undefined) {
     solver.step(steps);
     return { steps, stopped: false };
@@ -285,8 +333,14 @@ export function createSolver(setup: SchrodingerSetup): SchrodingerSplitStep;
 export function createSolver(setup: KdvSetup): KdvSolver;
 export function createSolver(setup: LinearSetup): LinearDispersive;
 export function createSolver(setup: SineGordonSetup): SineGordonSolver;
-export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver;
-export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver {
+export function createSolver(setup: Schrodinger2DSetup): CubicNLS2D;
+export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver | CubicNLS2D;
+export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver | CubicNLS2D {
+  if (setup.kind === "nls2d") {
+    const solver = new CubicNLS2D(setup.grid, setup.equation, setup.dt);
+    solver.setFunction(setup.initial, 0);
+    return solver;
+  }
   if (setup.kind === "sine-gordon") {
     const solver = new SineGordonSolver(setup.grid, setup.dt, setup.winding ?? 0);
     const x = gridPoints(setup.grid);
@@ -326,6 +380,11 @@ export function sampleExact(setup: SimSetup, t: number): ComplexField | undefine
     const exact = setup.exact;
     if (!exact) return undefined;
     return { re: sampleReal(setup.grid, (x) => exact(x, t)), im: new Float64Array(setup.grid.n) };
+  }
+  if (setup.kind === "nls2d") {
+    const exact2 = setup.exact;
+    if (!exact2) return undefined;
+    return sampleField(setup.grid, (x) => exact2(x, 0, t));
   }
   const exact = setup.exact;
   if (!exact) return undefined;
