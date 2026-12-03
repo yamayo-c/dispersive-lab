@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write # Workload Identity 連携で Google Cloud に入る（docs/deploy.md）
 
 # 本番へのデプロイは同時に 1 つだけ。途中のものは止めずに順に流す
 concurrency:
@@ -24,23 +25,22 @@ jobs:
       - run: npm ci
       - name: テスト（数値検証を含む）
         run: npm test
-      # precompute.ts のあるページがあるときだけ（docs/adding-a-phenomenon.md）
-      - name: Google Cloud の認証
-        if: hashFiles('src/content/phenomena/*/precompute.ts') != ''
-        uses: google-github-actions/auth@v3
+      # 鍵は持たない。外部のアクションはコミットの SHA で指定する（docs/deploy.md）
+      - name: Google Cloud の認証（Workload Identity 連携）
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DISPERSIVE_LAB }}
+          workload_identity_provider: projects/282451486766/locations/global/workloadIdentityPools/github/providers/dispersive-lab
+          service_account: github-deploy@dispersive-lab.iam.gserviceaccount.com
+      # precompute.ts のあるページがあるときだけ（docs/adding-a-phenomenon.md）
       - if: hashFiles('src/content/phenomena/*/precompute.ts') != ''
-        uses: google-github-actions/setup-gcloud@v3
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
       - name: 事前計算
         if: hashFiles('src/content/phenomena/*/precompute.ts') != ''
         run: npm run precompute -- sync
       - name: ビルド
         run: npm run build
+      # Firebase CLI は上の認証が置いた資格情報（ADC）を使う。版は固定する
       - name: Firebase Hosting（本番）へデプロイ
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DISPERSIVE_LAB }}
-          projectId: dispersive-lab
-          channelId: live
+        run: |
+          npx --yes firebase-tools@15.38.1 deploy --only hosting \
+            --project dispersive-lab --non-interactive --message "main ${GITHUB_SHA:0:7}"

@@ -20,40 +20,62 @@ firebase hosting:channel:deploy pr-<番号> --expires 7d
 
 ## GitHub Actions からの自動デプロイ
 
-2026-11-23 に導入した（ユーザーの承認済み）。
+2026-11-23 に導入した（ユーザーの承認済み）。2026-12-04 に、認証をサービスアカウントの鍵（JSON）から Workload Identity 連携に移した（ユーザーの承認済み）。
 
 | ワークフロー | きっかけ | 内容 |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | PR・main への push | `npm ci` → 型チェック → テスト → ビルド |
-| `.github/workflows/preview.yml` | PR | ビルドしてプレビューチャンネル（7 日で消える）にデプロイし、URL を PR にコメントする。フォークからの PR では動かない（シークレットが使えないため） |
-| `.github/workflows/deploy.yml` | main への push（PR のマージ） | テスト・ビルドのあと本番（`live` チャンネル）にデプロイ |
+| `.github/workflows/ci.yml` | PR・main への push | `npm ci` → 型チェック → テスト → 事前計算 → ビルド |
+| `.github/workflows/preview.yml` | PR | ビルドしてプレビューチャンネル `pr-<番号>`（7 日で消える）にデプロイし、URL を PR にコメントする（同じ PR の 2 回目からは同じコメントを書き換える）。フォークからの PR では動かない（OIDC のトークンが出ないため） |
+| `.github/workflows/deploy.yml` | main への push（PR のマージ） | テスト・事前計算・ビルドのあと本番（`live` チャンネル）にデプロイ |
 
-デプロイには `FirebaseExtended/action-hosting-deploy@v0` を使う。
+デプロイは Firebase CLI（`npx firebase-tools@<版>`。版はワークフローに固定）で行う。CLI は、先に `google-github-actions/auth` が置いた資格情報（ADC）をそのまま使う。以前使っていた `FirebaseExtended/action-hosting-deploy` は、サービスアカウントの鍵（JSON）が必須の入力で鍵なしでは使えないので、2026-12-04 にやめた。
 
-### 使っている資格情報
+### 認証（Workload Identity 連携。鍵は持たない）
 
-- サービスアカウント: `github-deploy@dispersive-lab.iam.gserviceaccount.com`
-- ロール: `roles/firebasehosting.admin`（Hosting へのデプロイとプレビューチャンネルの作成）。事前計算のために、`roles/run.developer`（ジョブの作成・実行）、ジョブ用サービスアカウントへの `roles/iam.serviceAccountUser`、バケットへの `roles/storage.objectViewer`（結果の取得）。
-- GitHub のシークレット: `FIREBASE_SERVICE_ACCOUNT_DISPERSIVE_LAB`（上のサービスアカウントの JSON キー）。鍵ファイルは手元に残していない。
+GitHub Actions が発行する OIDC のトークンを、Google Cloud の短時間のアクセストークンに交換する。漏れて困る長期の鍵は、GitHub のシークレットにも手元にも無い。
 
-### 作ったときの手順（鍵を作り直すときも同じ）
+- ワークフローに `permissions: id-token: write` を付け、`google-github-actions/auth` に `workload_identity_provider` と `service_account` を渡す。
+- Workload Identity プール: `github`（プロジェクト `dispersive-lab`。プロジェクト番号 282451486766）。
+- プロバイダ: `dispersive-lab`（OIDC。発行者 `https://token.actions.githubusercontent.com`）。受け入れる条件は `assertion.repository_id == '1468066094' && assertion.repository_owner_id == '71954432'`（このリポジトリ `yamayo-c/dispersive-lab` だけ）。名前ではなく ID で絞っているので、リポジトリやアカウントが消えて同じ名前で作り直されても通らない。
+- サービスアカウント: `github-deploy@dispersive-lab.iam.gserviceaccount.com`。プールの `attribute.repository_id/1468066094` に `roles/iam.workloadIdentityUser` を与えていて、このリポジトリのワークフローだけがこのサービスアカウントとして動ける。
+- サービスアカウントのロール: `roles/firebasehosting.admin`（Hosting へのデプロイとプレビューチャンネルの作成）。事前計算のために、`roles/run.developer`（ジョブの作成・実行）、ジョブ用サービスアカウントへの `roles/iam.serviceAccountUser`、バケットへの `roles/storage.objectViewer`（結果の取得）。
+- サービスアカウントの鍵は無い。2026-12-04 に、それまでの鍵と GitHub のシークレット `FIREBASE_SERVICE_ACCOUNT_DISPERSIVE_LAB` を消した。鍵を作り直さない。
 
-鍵ファイルはリポジトリの外（一時フォルダ）に作り、シークレットに登録したらすぐ消す。
+外部のアクション（`google-github-actions/auth`・`google-github-actions/setup-gcloud`）は、タグではなくコミットの SHA で指定している（行末のコメントが版）。リポジトリの Actions の許可の一覧も、GitHub 製のほかはこの SHA だけを許す。タグが書き換えられても、別のコードが OIDC のトークンを受け取らないようにするため。
+
+版を上げるときは、許可の一覧に新しい SHA を足してから PR を出し、マージして本番へのデプロイが通ったら古い SHA を外す（PR の間は main が古い SHA を使うので、両方が要る）。
+
+```sh
+# タグの指すコミット（.object.type が tag なら、git/tags/<sha> の .object.sha が中身のコミット）
+GH_TOKEN=$(gh auth token --user yamayo-c) gh api repos/google-github-actions/auth/git/ref/tags/v3.0.0 --jq .object
+# 今の許可の一覧と、書き換え
+GH_TOKEN=$(gh auth token --user yamayo-c) gh api repos/yamayo-c/dispersive-lab/actions/permissions/selected-actions
+GH_TOKEN=$(gh auth token --user yamayo-c) gh api -X PUT repos/yamayo-c/dispersive-lab/actions/permissions/selected-actions --input - <<'EOF'
+{"github_owned_allowed": true, "verified_allowed": false,
+ "patterns_allowed": ["google-github-actions/auth@<SHA>", "google-github-actions/setup-gcloud@<SHA>"]}
+EOF
+```
+
+### 作ったときの手順
 
 ```sh
 # gcloud は uv の Python を指定して動かす（そのままでは Microsoft Store のエイリアスに解決されて動かない）
 export CLOUDSDK_PYTHON=$(uv python find)
-gcloud iam service-accounts create github-deploy --project dispersive-lab --display-name "GitHub Actions deploy"
-gcloud projects add-iam-policy-binding dispersive-lab --member serviceAccount:github-deploy@dispersive-lab.iam.gserviceaccount.com --role roles/firebasehosting.admin --condition=None
-KEY=$(mktemp -d)/key.json
-gcloud iam service-accounts keys create "$KEY" --iam-account github-deploy@dispersive-lab.iam.gserviceaccount.com
-GH_TOKEN=$(gh auth token --user yamayo-c) gh secret set FIREBASE_SERVICE_ACCOUNT_DISPERSIVE_LAB --repo yamayo-c/dispersive-lab < "$KEY"
-rm -f "$KEY"
+P=dispersive-lab; N=282451486766; SA=github-deploy@$P.iam.gserviceaccount.com
+# リポジトリとオーナーの ID: GH_TOKEN=$(gh auth token --user yamayo-c) gh api repos/yamayo-c/dispersive-lab --jq '.id, .owner.id'
+gcloud iam service-accounts create github-deploy --project $P --display-name "GitHub Actions deploy"
+gcloud projects add-iam-policy-binding $P --member serviceAccount:$SA --role roles/firebasehosting.admin --condition=None
+gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project $P
+gcloud iam workload-identity-pools create github --project $P --location global --display-name "GitHub Actions"
+gcloud iam workload-identity-pools providers create-oidc dispersive-lab --project $P --location global --workload-identity-pool github \
+  --display-name "yamayo-c/dispersive-lab" --issuer-uri "https://token.actions.githubusercontent.com" \
+  --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_id=assertion.repository_id,attribute.repository_owner_id=assertion.repository_owner_id,attribute.ref=assertion.ref,attribute.event_name=assertion.event_name" \
+  --attribute-condition "assertion.repository_id == '1468066094' && assertion.repository_owner_id == '71954432'"
+gcloud iam service-accounts add-iam-policy-binding $SA --project $P --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/github/attribute.repository_id/1468066094"
 ```
 
-鍵を作り直したら、古い鍵は `gcloud iam service-accounts keys list / delete` で消す。
-
-鍵ファイルを持たない方法として、Workload Identity 連携（`google-github-actions/auth`）もある。設定は増えるが、漏れて困る鍵が残らない。
+鍵が残っていないことは `gcloud iam service-accounts keys list --iam-account $SA --managed-by=user` で確かめられる（何も出ない）。
 
 ## キャッシュ（Cache-Control）
 

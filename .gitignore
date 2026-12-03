@@ -14,3 +14,6 @@ CLAUDE.local.md
 
 # 事前計算の結果（npm run precompute で作り直せる）
 public/precomputed/
+
+# google-github-actions/auth が CI の作業フォルダに置く資格情報（鍵ではないが、念のためコミットしない）
+gha-creds-*.json
