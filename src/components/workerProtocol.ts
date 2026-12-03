@@ -27,6 +27,10 @@ export type WorkerResponse =
       real: boolean;
       /** 実数の場として描くときの名前（"u" か "Re u"） */
       fieldLabel: string;
+      /** 横軸の名前（ほとんどは "x"。FPUT 格子では格子の番号 "j" かモードの番号 "k"） */
+      xLabel: string;
+      /** CSV に書き出すときの、実数の場の列の名前 */
+      fieldColumn: string;
       /** 実数の場の明るさを |u| にする（正負の両方の値をとる場。src/viz/runSpacetime.ts の absBrightness） */
       absBrightness: boolean;
       /** 線グラフに最初から Re u も描く */

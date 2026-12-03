@@ -45,6 +45,10 @@ export const EQUATIONS = {
     label: "sine-Gordon",
     description: "sine-Gordon 方程式。",
   },
+  fput: {
+    label: "FPUT 格子",
+    description: "Fermi–Pasta–Ulam–Tsingou の非線形ばね格子（α・β 模型）。連続極限の KdV とは別の方程式として扱う。",
+  },
   "gross-pitaevskii": {
     label: "Gross–Pitaevskii",
     description: "外場・回転などを含む Gross–Pitaevskii 方程式。外場のない場合は NLS を使う。",

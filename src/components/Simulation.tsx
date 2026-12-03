@@ -32,6 +32,10 @@ interface Meta {
   real: boolean;
   /** 実数の場として描くときの名前（"u" か "Re u"） */
   fieldLabel: string;
+  /** 横軸の名前（ほとんどは "x"） */
+  xLabel: string;
+  /** CSV の実数の場の列の名前 */
+  fieldColumn: string;
   /** 実数の場の明るさを |u| にする */
   absBrightness: boolean;
   /** 計算を始めた時刻（最初のコマの t） */
@@ -172,6 +176,8 @@ export default function Simulation({ slug, simple = false }: Props) {
           hasExact: msg.hasExact,
           real: msg.real,
           fieldLabel: msg.fieldLabel,
+          xLabel: msg.xLabel,
+          fieldColumn: msg.fieldColumn,
           absBrightness: msg.absBrightness,
         }));
         // 設定が最初から Re u を描くよう求めていれば、そのページを開いた最初の 1 回だけ入れる（あとは読み手の切り替えを尊重する）
@@ -411,7 +417,7 @@ export default function Simulation({ slug, simple = false }: Props) {
 
   const onSaveCsv = () => {
     const note = viewing ? "履歴から取り出したコマ（値は単精度で保持していたもの。有効数字はおよそ 7 桁）" : undefined;
-    const csv = frameCsv(shown, meta.x, { slug, params, n: meta.n, dt: meta.dt, real: meta.real, fieldColumn: meta.fieldLabel === "Re u" ? "re_u" : "u", note });
+    const csv = frameCsv(shown, meta.x, { slug, params, n: meta.n, dt: meta.dt, real: meta.real, fieldColumn: meta.fieldColumn, xColumn: meta.xLabel, note });
     download(new Blob([csv], { type: "text/csv" }), `${stem()}.csv`);
   };
 
@@ -471,7 +477,7 @@ export default function Simulation({ slug, simple = false }: Props) {
           <span className="probe" aria-hidden="true">
             {probe && (
               <>
-                <i className="mi">x</i> = <span className="num">{fmtSigned(probe.x)}</span>
+                <i className="mi">{meta.xLabel}</i> = <span className="num">{fmtSigned(probe.x)}</span>
                 {"　"}
                 {meta.real ? (
                   <>
@@ -537,6 +543,7 @@ export default function Simulation({ slug, simple = false }: Props) {
           <SpacetimeStrip
             x={meta.x}
             xRange={meta.xRange}
+            xLabel={meta.xLabel}
             tRange={[meta.tStart, meta.tEnd]}
             real={meta.real}
             absBrightness={meta.absBrightness}
@@ -551,7 +558,7 @@ export default function Simulation({ slug, simple = false }: Props) {
             }}
             onProbe={probeFromStrip}
             canvasRef={stripCanvasRef}
-            ariaLabel={`時空図（横軸 x、縦軸 t、下から上へ ${span}。${meta.real || !show.phase ? "明るさが" + (meta.real ? (meta.absBrightness ? ` |${meta.fieldLabel}|` : ` ${meta.fieldLabel}`) : " |u|") : "明るさが |u|、色が位相 arg u"}）。計算済みの時刻を選ぶと、そのときの解を表示する。↑↓ で時刻を動かす`}
+            ariaLabel={`時空図（横軸 ${meta.xLabel}、縦軸 t、下から上へ ${span}。${meta.real || !show.phase ? "明るさが" + (meta.real ? (meta.absBrightness ? ` |${meta.fieldLabel}|` : ` ${meta.fieldLabel}`) : " |u|") : "明るさが |u|、色が位相 arg u"}）。計算済みの時刻を選ぶと、そのときの解を表示する。↑↓ で時刻を動かす`}
           />
         </div>
       </div>
@@ -696,7 +703,7 @@ function FieldName({ label }: { label: string }) {
       Re <i className="mi">u</i>
     </>
   ) : (
-    <i className="mi">u</i>
+    <i className="mi">{label}</i>
   );
 }
 
