@@ -1,10 +1,25 @@
 /// <reference lib="webworker" />
 import { kdvEnergy, kdvIntegral, kdvL2, mass, relativeDrift, schrodingerEnergy, sineGordonEnergy } from "../lib/conserved";
 import { relativeL2Error, supDistance } from "../lib/norms";
-import { advance, createSolver, fieldLabel, reachedStop, isRealView, sampleExact, totalSteps, viewRange, type SimSetup, type SimSolver } from "../lib/simulation";
+import {
+  advance,
+  axisLabel,
+  createSolver,
+  fieldColumn,
+  fieldLabel,
+  hasExactSolution,
+  reachedStop,
+  isRealView,
+  sampleExact,
+  totalSteps,
+  viewRange,
+  type SimSetup,
+  type SimSolver,
+} from "../lib/simulation";
 import { FFT } from "../solvers/fft";
 import type { SineGordonSolver } from "../solvers/sineGordon";
 import type { CubicNLS2D } from "../solvers/nls2d";
+import type { FputSolver } from "../solvers/fput";
 import { absBrightness } from "../viz/runSpacetime";
 import { gridPoints, type ComplexField } from "../solvers/grid";
 import { loadSim } from "./simModules";
@@ -45,6 +60,11 @@ function quantitiesFor(setup: SimSetup, solver: SimSolver): Quantity[] {
       { label: "質量 ∫|u|² dx dy の相対変化", compute: () => nls2.mass() },
       { label: "エネルギーの相対変化", compute: () => nls2.energy() },
     ];
+  }
+  if (setup.kind === "fput") {
+    // 格子の状態（変位と運動量）は solver が持つ（snapshot は画面に出す場だけ）ので、solver から直接計算する
+    const lattice = solver as FputSolver;
+    return [{ label: "全エネルギー H の相対変化", compute: () => lattice.energy() }];
   }
   const fft = new FFT(setup.grid.n);
   if (setup.kind === "sine-gordon") {
@@ -147,7 +167,9 @@ function autoRange(setup: SimSetup): readonly [number, number] {
   const x = gridPoints(setup.grid);
   let m = 0;
   for (const xi of x) {
-    if (setup.kind === "kdv") {
+    if (setup.kind === "fput") {
+      m = Math.max(m, Math.abs(setup.initial(Math.round(xi))[0]));
+    } else if (setup.kind === "kdv") {
       m = Math.max(m, Math.abs(setup.initial(xi)));
     } else if (setup.kind === "sine-gordon") {
       m = Math.max(m, Math.abs(setup.initial(xi)[0]));
@@ -190,9 +212,11 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
         n: setup.grid.n,
         yRange: autoRange(setup),
         xRange: viewRange(setup),
-        hasExact: setup.exact !== undefined,
+        hasExact: hasExactSolution(setup),
         real: isRealView(setup),
         fieldLabel: fieldLabel(setup),
+        xLabel: axisLabel(setup),
+        fieldColumn: fieldColumn(setup),
         absBrightness: absBrightness(setup),
         showRe: setup.kind === "linear" && setup.view !== "re" && setup.showRe === true,
         frame: makeFrame(state),

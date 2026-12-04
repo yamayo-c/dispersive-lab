@@ -18,6 +18,8 @@ interface Props {
   x: Float64Array;
   /** 横軸の表示範囲（省略時は区間全体） */
   xRange?: readonly [number, number];
+  /** 横軸の名前（省略時は "x"） */
+  xLabel?: string;
   /** 縦軸 t の範囲（下端 = 計算を始めた時刻、上端 = tEnd） */
   tRange: readonly [number, number];
   real: boolean;
@@ -51,7 +53,7 @@ const MARGIN = { ...PLOT_MARGIN, top: 4, bottom: 30 };
  * 計算済みの範囲をクリック・ドラッグ（またはフォーカスして ↑↓）すると、その時刻のコマを表示する（onSeek）。
  */
 export default function SpacetimeStrip(props: Props) {
-  const { x, xRange, tRange, real, absBrightness, norm, colorMode, live, viewT, resetKey, onSeek, onProbe, canvasRef: outerRef, ariaLabel } = props;
+  const { x, xRange, xLabel = "x", tRange, real, absBrightness, norm, colorMode, live, viewT, resetKey, onSeek, onProbe, canvasRef: outerRef, ariaLabel } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sizeRef = useRef({ w: 0, h: 0 });
   const bufRef = useRef<{ st: Spacetime; image: ImageData; off: HTMLCanvasElement; key: number; mode: ColorMode } | null>(null);
@@ -168,7 +170,7 @@ export default function SpacetimeStrip(props: Props) {
     ctx.fillText("t", MARGIN.left - 10, MARGIN.top + ph / 2);
     ctx.textAlign = "right";
     ctx.textBaseline = "bottom";
-    ctx.fillText("x", MARGIN.left + pw, h - 1);
+    ctx.fillText(xLabel, MARGIN.left + pw, h - 1);
   };
 
   const drawRef = useRef(draw);

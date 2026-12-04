@@ -5,9 +5,10 @@ import { Spacetime } from "./spacetime";
 /**
  * 時空図と線グラフの塗りの明るさを |u| にするか（正負の両方の値をとる実数の場）。
  * sine-Gordon のキンク–反キンクやブリーザーは u が負の側にも振れるので、u のままだと半分が黒くなる。
+ * FPUT 格子の変位も負の側に振れる（モードのエネルギーの割合は 0 以上なので u のまま）。
  */
 export function absBrightness(setup: SimSetup): boolean {
-  return setup.kind === "sine-gordon";
+  return setup.kind === "sine-gordon" || (setup.kind === "fput" && setup.view === "displacement");
 }
 
 /** 設定から時空図のラスタを用意する（横軸は xRange があればその範囲、無ければ区間全体） */

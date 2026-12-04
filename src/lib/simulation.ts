@@ -1,4 +1,5 @@
 import { gridPoints, sampleField, type ComplexField, type Grid1D } from "../solvers/grid";
+import { FputSolver } from "../solvers/fput";
 import { KdvSolver } from "../solvers/kdv";
 import { LinearDispersive } from "../solvers/linear";
 import { CubicNLS2D } from "../solvers/nls2d";
@@ -206,8 +207,37 @@ export interface Sim2DCheck {
   compute: (solver: CubicNLS2D, t: number) => number;
 }
 
+/**
+ * Fermi–Pasta–Ulam–Tsingou の α 格子（両端固定）を velocity Verlet で解く計算の設定。src/solvers/fput.ts の FputSolver。
+ * 格子は x_0 = x_N = 0 で、j = 1, …, N − 1 の質点が動く。画面の横軸は格子の番号 j（view が "displacement"）
+ * か、モードの番号 k（view が "modes"）で、grid は makeGrid(N, N, 0)（点 0, 1, …, N − 1）にする。
+ */
+export interface FputSetup {
+  kind: "fput";
+  /** makeGrid(N, N, 0)。N は区間の数（2 のべき） */
+  grid: Grid1D;
+  /** 3 次のばねの係数 α（V(r) = r²/2 + (α/3) r³） */
+  alpha: number;
+  /** 画面に出すもの: "modes" はモードのエネルギーの割合 E_k/ΣE（k = 0 … N − 1。E_0 = 0）、"displacement" は変位 x_j */
+  view: "modes" | "displacement";
+  /** 時間刻み */
+  dt: number;
+  /** 描画 1 回あたりに進めるステップ数 */
+  stepsPerFrame: number;
+  /** ここまで進めたら止める時刻（dt の整数倍にする） */
+  tEnd: number;
+  /** 初期値 [x_j, p_j]（j = 0 … N。両端の値は 0 に直す） */
+  initial: (j: number) => readonly [number, number];
+  /** 時刻 t でグラフに重ねる縦線の印（任意） */
+  markers?: (t: number) => readonly Marker[];
+  /** 縦軸の表示範囲（省略時は初期値の最大値から決める） */
+  yRange?: readonly [number, number];
+  /** 横軸の表示範囲（省略時は 0 … N） */
+  xRange?: readonly [number, number];
+}
+
 /** 方程式の種類が増えたらここに union で足す */
-export type SimSetup = SchrodingerSetup | KdvSetup | LinearSetup | SineGordonSetup | Schrodinger2DSetup;
+export type SimSetup = SchrodingerSetup | KdvSetup | LinearSetup | SineGordonSetup | Schrodinger2DSetup | FputSetup;
 
 /** 時間発展の solver に共通の操作 */
 export interface SimSolver {
@@ -300,12 +330,30 @@ export function paramsToQuery(def: SimDefinition<SimSetup>, values: ParamValues,
 
 /** 実数の場として描くか（KdV・sine-Gordon と、Re u を描く線形の設定） */
 export function isRealView(setup: SimSetup): boolean {
-  return setup.kind === "kdv" || setup.kind === "sine-gordon" || (setup.kind === "linear" && setup.view === "re");
+  return setup.kind === "kdv" || setup.kind === "sine-gordon" || setup.kind === "fput" || (setup.kind === "linear" && setup.view === "re");
 }
 
 /** 画面に出す場の名前（実数の場として描くときの縦軸・凡例。複素数の場では "u"） */
 export function fieldLabel(setup: SimSetup): string {
+  if (setup.kind === "fput") return setup.view === "modes" ? "Eₖ/ΣE" : "x";
   return setup.kind === "linear" && setup.view === "re" ? "Re u" : "u";
+}
+
+/** 横軸の名前（FPUT 格子では格子の番号 j かモードの番号 k、ほかは x） */
+export function axisLabel(setup: SimSetup): string {
+  if (setup.kind === "fput") return setup.view === "modes" ? "k" : "j";
+  return "x";
+}
+
+/** CSV に書き出すときの、実数の場の列の名前 */
+export function fieldColumn(setup: SimSetup): string {
+  if (setup.kind === "fput") return setup.view === "modes" ? "energy_fraction" : "displacement";
+  return setup.kind === "linear" && setup.view === "re" ? "re_u" : "u";
+}
+
+/** 厳密解を持つ設定か */
+export function hasExactSolution(setup: SimSetup): boolean {
+  return setup.kind !== "fput" && setup.exact !== undefined;
 }
 
 /** 横軸の表示範囲（設定に無ければ undefined = 区間全体） */
@@ -334,8 +382,19 @@ export function createSolver(setup: KdvSetup): KdvSolver;
 export function createSolver(setup: LinearSetup): LinearDispersive;
 export function createSolver(setup: SineGordonSetup): SineGordonSolver;
 export function createSolver(setup: Schrodinger2DSetup): CubicNLS2D;
-export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver | CubicNLS2D;
-export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver | CubicNLS2D {
+export function createSolver(setup: FputSetup): FputSolver;
+export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver | CubicNLS2D | FputSolver;
+export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver | CubicNLS2D | FputSolver {
+  if (setup.kind === "fput") {
+    const N = setup.grid.n;
+    if (setup.grid.length !== N || setup.grid.xMin !== 0) throw new Error("FPUT 格子の grid は makeGrid(N, N, 0) にする");
+    const solver = new FputSolver(N, setup.alpha, setup.dt, setup.view);
+    const x = new Float64Array(N + 1);
+    const p = new Float64Array(N + 1);
+    for (let j = 0; j <= N; j++) [x[j], p[j]] = setup.initial(j);
+    solver.setState(x, p, 0);
+    return solver;
+  }
   if (setup.kind === "nls2d") {
     const solver = new CubicNLS2D(setup.grid, setup.equation, setup.dt);
     solver.setFunction(setup.initial, 0);
@@ -376,6 +435,7 @@ export function sampleReal(grid: Grid1D, f: (x: number) => number): Float64Array
 
 /** 厳密解を時刻 t で標本化する（厳密解が無ければ undefined。実数値の方程式では虚部を 0 にする） */
 export function sampleExact(setup: SimSetup, t: number): ComplexField | undefined {
+  if (setup.kind === "fput") return undefined;
   if (setup.kind === "kdv" || setup.kind === "sine-gordon") {
     const exact = setup.exact;
     if (!exact) return undefined;
