@@ -17,6 +17,8 @@ export interface StoredFrame {
   stats: Frame["stats"];
   markers?: Frame["markers"];
   done: boolean;
+  /** 2 次元の平面の場（はじめから Float32Array なので、そのまま持つ） */
+  plane?: Frame["plane"];
 }
 
 /** stats の値（"1.23e-14" などの文字列）を数にする。読めなければ NaN */
@@ -138,11 +140,13 @@ function toStored(f: Frame): StoredFrame {
     stats: f.stats,
     markers: f.markers,
     done: f.done,
+    plane: f.plane,
   };
 }
 
 function bytesOf(f: StoredFrame): number {
-  return f.re.byteLength + f.im.byteLength + (f.exactRe?.byteLength ?? 0) + (f.exactIm?.byteLength ?? 0);
+  const plane = f.plane ? f.plane.re.byteLength + f.plane.im.byteLength : 0;
+  return f.re.byteLength + f.im.byteLength + (f.exactRe?.byteLength ?? 0) + (f.exactIm?.byteLength ?? 0) + plane;
 }
 
 /** 保持したコマを画面用の Frame に戻す */
@@ -156,5 +160,6 @@ export function toFrame(s: StoredFrame): Frame {
     stats: s.stats,
     markers: s.markers,
     done: s.done,
+    plane: s.plane,
   };
 }

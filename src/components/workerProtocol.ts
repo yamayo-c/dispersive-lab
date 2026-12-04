@@ -52,4 +52,18 @@ export interface Frame {
   markers?: readonly Marker[];
   /** tEnd に達したか */
   done: boolean;
+  /** 2 次元の計算（nls2d）の平面の場（任意。PlanePlot.tsx が描く） */
+  plane?: Plane;
+}
+
+/**
+ * 2 次元の場を表示用に間引いたもの（正方形）。標本の座標は x_k = y_k = lo + k·step（k = 0, …, m − 1）、
+ * 配列は行ごと（添字 ky·m + kx。ky が増えると y が増える）。
+ */
+export interface Plane {
+  m: number;
+  lo: number;
+  step: number;
+  re: Float32Array;
+  im: Float32Array;
 }
