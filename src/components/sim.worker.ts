@@ -23,7 +23,7 @@ import type { FputSolver } from "../solvers/fput";
 import { absBrightness } from "../viz/runSpacetime";
 import { gridPoints, type ComplexField } from "../solvers/grid";
 import { loadSim } from "./simModules";
-import type { Frame, WorkerRequest, WorkerResponse } from "./workerProtocol";
+import type { Frame, Plane, WorkerRequest, WorkerResponse } from "./workerProtocol";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -101,6 +101,7 @@ function post(msg: WorkerResponse): void {
     transfer.push(f.re.buffer, f.im.buffer);
     if (f.exactRe) transfer.push(f.exactRe.buffer);
     if (f.exactIm) transfer.push(f.exactIm.buffer);
+    if (f.plane) transfer.push(f.plane.re.buffer, f.plane.im.buffer);
   }
   if (msg.type === "ready") transfer.push(msg.x.buffer);
   self.postMessage(msg, transfer);
@@ -144,7 +145,40 @@ function makeFrame(s: State): Frame {
     stats,
     markers: markers.length > 0 ? markers : undefined,
     done: s.stopped || s.stepsDone >= s.stepsTotal,
+    plane: setup.kind === "nls2d" ? planeOf(solver as CubicNLS2D, setup.xRange) : undefined,
   };
+}
+
+/** 平面の図の一辺の標本数の上限（これを超えるときは格子点を間引く） */
+const PLANE_MAX = 160;
+
+/**
+ * 2 次元の場のうち、横軸の表示範囲（xRange。省略時は区間全体）の正方形 [lo, hi]² に入る格子点を、
+ * 一辺 PLANE_MAX 以下になるよう等間隔に間引いて取り出す（表示のためだけ。計算には使わない）。
+ */
+function planeOf(solver: CubicNLS2D, range?: readonly [number, number]): Plane {
+  const n = solver.n;
+  const x = gridPoints(solver.grid);
+  const h = x[1]! - x[0]!;
+  const lo = range ? range[0] : x[0]!;
+  const hi = range ? range[1] : x[n - 1]! + h;
+  let first = Math.max(0, Math.ceil((lo - x[0]!) / h - 1e-9));
+  let last = Math.min(n - 1, Math.floor((hi - x[0]!) / h + 1e-9));
+  if (last < first) [first, last] = [0, n - 1];
+  const count = last - first + 1;
+  const stride = Math.max(1, Math.ceil(count / PLANE_MAX));
+  const m = Math.floor((count - 1) / stride) + 1;
+  const re = new Float32Array(m * m);
+  const im = new Float32Array(m * m);
+  for (let ky = 0; ky < m; ky++) {
+    const row = (first + ky * stride) * n;
+    for (let kx = 0; kx < m; kx++) {
+      const j = row + first + kx * stride;
+      re[ky * m + kx] = solver.re[j]!;
+      im[ky * m + kx] = solver.im[j]!;
+    }
+  }
+  return { m, lo: x[first]!, step: stride * h, re, im };
 }
 
 /** |u| が最大になる格子点の位置 */

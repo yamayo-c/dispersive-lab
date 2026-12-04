@@ -924,6 +924,19 @@ h3 {
   min-height: 200px;
 }
 
+/* 2 次元の計算の平面の図（PlanePlot.tsx）。線グラフの上に正方形で置く */
+.sim-plane {
+  width: 100%;
+  height: clamp(220px, 30vw, 380px);
+  margin-bottom: 4px;
+}
+
+.plane-plot {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .sim-strip {
   width: 100%;
   height: clamp(180px, 24vw, 300px);
@@ -2287,6 +2300,10 @@ kbd {
 
   .sim-strip {
     height: clamp(96px, 15svh, 220px);
+  }
+
+  .sim-plane {
+    height: clamp(140px, 26svh, 280px);
   }
 
   .stage-foot {

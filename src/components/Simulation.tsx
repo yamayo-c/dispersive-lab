@@ -4,6 +4,7 @@ import { STAGE } from "../viz/colormap";
 import DriftChart, { DRIFT_STYLES, type DriftSeries } from "./DriftChart";
 import { fileStem, frameCsv } from "./exportFrame";
 import FieldPlot, { type Curve, type PlotFill } from "./FieldPlot";
+import PlanePlot from "./PlanePlot";
 import { FrameHistory, toFrame } from "./frameHistory";
 import { matchesPreset, presetValues, type Preset } from "../site/presets";
 import { loadPresets, loadSim } from "./simModules";
@@ -53,7 +54,8 @@ const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;
 const NARROW = "(max-width: 60rem)";
 
 /** カーソルを当てた点の読み出し */
-type Probe = { x: number; t: number; value: number; arg?: number } | null;
+/** y は平面の図（2 次元の計算）から読んだときだけ */
+type Probe = { x: number; y?: number; t: number; value: number; arg?: number } | null;
 
 /**
  * 現象ページのシミュレーション部品（ベンチ）。
@@ -479,6 +481,12 @@ export default function Simulation({ slug, simple = false }: Props) {
               <>
                 <i className="mi">{meta.xLabel}</i> = <span className="num">{fmtSigned(probe.x)}</span>
                 {"　"}
+                {probe.y !== undefined && (
+                  <>
+                    <i className="mi">y</i> = <span className="num">{fmtSigned(probe.y)}</span>
+                    {"　"}
+                  </>
+                )}
                 {meta.real ? (
                   <>
                     <FieldName label={meta.fieldLabel} /> = <span className="num">{fmtSigned(probe.value)}</span>
@@ -525,6 +533,18 @@ export default function Simulation({ slug, simple = false }: Props) {
             )}
           </span>
         </div>
+        {shown.plane && (
+          <div className="sim-plane">
+            <PlanePlot
+              plane={shown.plane}
+              norm={stripNorm(meta.yRange)}
+              mode={colorMode}
+              sliceY={0}
+              ariaLabel={`時刻 t = ${shown.t.toFixed(3)} の平面 (x, y) の解の図。${colorMode === "phase" ? "明るさが |u|、色が位相 arg u" : "明るさが |u|"}。点線が下の線グラフと時空図の断面 y = 0`}
+              onProbe={(p) => setProbe(p ? { x: p.x, y: p.y, t: shown.t, value: p.value, arg: p.arg } : null)}
+            />
+          </div>
+        )}
         <div className="sim-plot" ref={plotBoxRef}>
           <FieldPlot
             x={meta.x}
