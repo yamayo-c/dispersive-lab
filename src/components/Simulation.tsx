@@ -30,6 +30,10 @@ interface Meta {
   yRange: readonly [number, number];
   xRange?: readonly [number, number];
   hasExact: boolean;
+  /** 破線の名前（ふつうは「厳密解」。比較の解を重ねる設定では「線形の解（λ = 0）」など） */
+  exactLabel: string;
+  /** CSV の破線の列の名前（省略時は exact_ + 場の列の名前） */
+  exactColumn?: string;
   real: boolean;
   /** 実数の場として描くときの名前（"u" か "Re u"） */
   fieldLabel: string;
@@ -176,6 +180,8 @@ export default function Simulation({ slug, simple = false }: Props) {
           yRange: msg.yRange,
           xRange: msg.xRange,
           hasExact: msg.hasExact,
+          exactLabel: msg.reference?.label ?? "厳密解",
+          exactColumn: msg.reference ? `${msg.reference.column}_${msg.fieldColumn}` : undefined,
           real: msg.real,
           fieldLabel: msg.fieldLabel,
           xLabel: msg.xLabel,
@@ -322,7 +328,7 @@ export default function Simulation({ slug, simple = false }: Props) {
     if (meta?.real) {
       // 実数値の方程式: u そのものを描く
       const name = meta.fieldLabel;
-      if (show.exact && shown.exactRe) out.push({ label: `${name} 厳密解`, color: "--plot-exact", values: shown.exactRe, dashed: true });
+      if (show.exact && shown.exactRe) out.push({ label: `${name} ${meta.exactLabel}`, color: "--plot-exact", values: shown.exactRe, dashed: true });
       out.push({ label: name, color: "--plot-abs", values: shown.re });
       return out;
     }
@@ -344,7 +350,7 @@ export default function Simulation({ slug, simple = false }: Props) {
       if (show.im) out.push({ label: "Im u 厳密解", color: "--plot-exact", values: shown.exactIm, dashed: true });
     }
     return out;
-  }, [shown, show, meta?.real, meta?.fieldLabel]);
+  }, [shown, show, meta?.real, meta?.fieldLabel, meta?.exactLabel]);
 
   const colorMode = show.phase ? "phase" : "magnitude";
 
@@ -419,7 +425,17 @@ export default function Simulation({ slug, simple = false }: Props) {
 
   const onSaveCsv = () => {
     const note = viewing ? "履歴から取り出したコマ（値は単精度で保持していたもの。有効数字はおよそ 7 桁）" : undefined;
-    const csv = frameCsv(shown, meta.x, { slug, params, n: meta.n, dt: meta.dt, real: meta.real, fieldColumn: meta.fieldColumn, xColumn: meta.xLabel, note });
+    const csv = frameCsv(shown, meta.x, {
+      slug,
+      params,
+      n: meta.n,
+      dt: meta.dt,
+      real: meta.real,
+      fieldColumn: meta.fieldColumn,
+      exactColumn: meta.exactColumn,
+      xColumn: meta.xLabel,
+      note,
+    });
     download(new Blob([csv], { type: "text/csv" }), `${stem()}.csv`);
   };
 
@@ -684,7 +700,7 @@ export default function Simulation({ slug, simple = false }: Props) {
                 {meta.hasExact && (
                   <label>
                     <input type="checkbox" checked={show.exact} onChange={() => toggle("exact")} />
-                    <span className="swatch dashed" style={swatch("--plot-exact")} aria-hidden="true" /> 厳密解（破線）
+                    <span className="swatch dashed" style={swatch("--plot-exact")} aria-hidden="true" /> {meta.exactLabel}（破線）
                   </label>
                 )}
               </div>

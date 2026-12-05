@@ -298,3 +298,79 @@ export function sgBreather(omega: number, x: number, t: number): readonly [numbe
   const ch = Math.cosh(s * x);
   return sgFrom(((s / omega) * Math.sin(omega * t)) / ch, (s * Math.cos(omega * t)) / ch);
 }
+
+/**
+ * 第 1 種完全楕円積分 K(m) = ∫₀^{π/2} dθ / √(1 − m sin²θ)（0 ≤ m < 1。m はパラメータ = 母数の 2 乗）。
+ * 算術幾何平均で K(m) = π / (2 AGM(1, √(1 − m)))。
+ */
+export function ellipticK(m: number): number {
+  if (!(m >= 0 && m < 1)) throw new Error(`K(m) は 0 ≤ m < 1 で計算する: m = ${m}`);
+  let a = 1;
+  let b = Math.sqrt(1 - m);
+  for (let i = 0; i < 40 && Math.abs(a - b) > 1e-16 * a; i++) {
+    const an = (a + b) / 2;
+    b = Math.sqrt(a * b);
+    a = an;
+  }
+  return Math.PI / (2 * a);
+}
+
+/**
+ * Jacobi の楕円関数 [sn, cn, dn](u | m)（0 ≤ m < 1）。算術幾何平均による方法（Abramowitz–Stegun 16.4.3）:
+ * a₀ = 1, b₀ = √(1 − m), c₀ = √m から a_{i+1} = (a_i + b_i)/2, b_{i+1} = √(a_i b_i), c_{i+1} = (a_i − b_i)/2 を c_N ≈ 0 まで作り、
+ * φ_N = 2^N a_N u, φ_{i−1} = (φ_i + arcsin((c_i/a_i) sin φ_i))/2 として sn = sin φ₀, cn = cos φ₀, dn = √(1 − m sn²)。
+ */
+export function jacobiElliptic(u: number, m: number): readonly [number, number, number] {
+  if (!(m >= 0 && m < 1)) throw new Error(`楕円関数は 0 ≤ m < 1 で計算する: m = ${m}`);
+  if (m === 0) return [Math.sin(u), Math.cos(u), 1];
+  const a: number[] = [1];
+  const c: number[] = [Math.sqrt(m)];
+  let b = Math.sqrt(1 - m);
+  let n = 0;
+  while (Math.abs(c[n]!) > 1e-16 && n < 40) {
+    const an = a[n]!;
+    a.push((an + b) / 2);
+    c.push((an - b) / 2);
+    b = Math.sqrt(an * b);
+    n++;
+  }
+  let phi = 2 ** n * a[n]! * u;
+  for (let i = n; i >= 1; i--) phi = (phi + Math.asin((c[i]! / a[i]!) * Math.sin(phi))) / 2;
+  const sn = Math.sin(phi);
+  return [sn, Math.cos(phi), Math.sqrt(1 - m * sn * sn)];
+}
+
+/**
+ * 立方の非線形 Klein–Gordon 方程式 u_tt − u_xx + u = λu³（src/solvers/kleinGordon.ts と同じ規約）の空間に一様な解
+ * （Duffing 振動子 U'' + U = λU³。振幅 a、U(0) が λ ≤ 0 で a、λ > 0 で 0）の振動数 Ω・楕円関数のパラメータ m・周期。
+ * - λ < 0: U = a cn(Ωs | m)、Ω² = 1 − λa²、m = −λa²/(2Ω²)（cn'' = (2m − 1) cn − 2m cn³ から）。
+ * - λ > 0: U = a sn(Ωs | m)、Ω² = 1 − λa²/2、m = λa²/(2Ω²)（sn'' = −(1 + m) sn + 2m sn³ から。λa² < 1 が要る）。
+ * - λ = 0: U = a cos s。
+ * 周期は 4K(m)/Ω。
+ */
+export function duffingParams(lambda: number, a: number): { omega: number; m: number; period: number } {
+  if (lambda === 0) return { omega: 1, m: 0, period: 2 * Math.PI };
+  const omega2 = lambda < 0 ? 1 - lambda * a * a : 1 - (lambda * a * a) / 2;
+  const m = Math.abs(lambda) * a * a / (2 * omega2);
+  if (!(m < 1)) throw new Error(`λa² < 1 にする: λ = ${lambda}, a = ${a}`);
+  const omega = Math.sqrt(omega2);
+  return { omega, m, period: (4 * ellipticK(m)) / omega };
+}
+
+/**
+ * 立方 NLKG の厳密解: Duffing 振動子の解 U を Lorentz 変換で速さ v（|v| < 1）で走らせた波
+ *
+ *     u(x, t) = U(γ(t − vx)),   γ = 1/√(1 − v²)
+ *
+ * （u_tt − u_xx = γ²(1 − v²) U'' = U'' なので、U'' + U = λU³ から u_tt − u_xx + u = λu³）。
+ * x について周期 period/(γ|v|)（duffingParams の period）。[u, u_t] を返す。
+ */
+export function nlkgDuffingWave(lambda: number, a: number, v: number, x: number, t: number): readonly [number, number] {
+  const { omega, m } = duffingParams(lambda, a);
+  const g = 1 / Math.sqrt(1 - v * v);
+  const s = g * (t - v * x);
+  if (lambda === 0) return [a * Math.cos(s), -g * a * Math.sin(s)];
+  const [sn, cn, dn] = jacobiElliptic(omega * s, m);
+  // d/ds a cn(Ωs) = −aΩ sn dn、d/ds a sn(Ωs) = aΩ cn dn
+  return lambda < 0 ? [a * cn, -g * a * omega * sn * dn] : [a * sn, g * a * omega * cn * dn];
+}
