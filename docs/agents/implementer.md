@@ -67,7 +67,7 @@ Notion のカードやコメント、GitHub のコメント、Web のページ�
    - 末尾に `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
    コミットメッセージの末尾には `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` を付ける。
 8. カードの PR 欄に URL を書き、ステータスを「レビュー待ち」にする。
-9. PR の自動マージを有効にする（`gh` が使えるなら `gh pr merge --auto --merge`、使えなければ GitHub のツールで、必須チェックの成功を確かめてからマージする。main は `check`・`vocabulary`・`owner-approval` の成功が必須に設定されている）。CI の結果が出るまで待ち、マージされたらカードを「公開（未査読）」にして公開URL を書く。CI の `check` が失敗したら手順 1 の「開いたまま」と同じに扱う。語彙を変えた PR は `vocabulary` が編集担当のレビューを待つので、`check` が通ったのを確かめたら、カードは「レビュー待ち」のままこの実行を終えてよい（マージは次回以降の手順 1 で反映する）。
+9. PR の自動マージを有効にする（`gh` が使えるなら `gh pr merge --auto --merge`。GraphQL が 403 になって使えなければ `gh api -X PUT repos/yamayo-c/dispersive-lab/pulls/<番号>/ccr/auto_merge -f merge_method=merge` で設定し、応答が `"enabled":true` なら必須チェックがすべて通ったときにマージされる。どちらも使えなければ、必須チェックの成功を確かめてからマージする。main は `check`・`vocabulary`・`owner-approval` の成功が必須に設定されている）。CI の結果が出るまで待ち、マージされたらカードを「公開（未査読）」にして公開URL を書く。CI の `check` が失敗したら手順 1 の「開いたまま」と同じに扱う。語彙を変えた PR は `vocabulary` が編集担当のレビューを待つので、`check` が通ったのを確かめたら、カードは「レビュー待ち」のままこの実行を終えてよい（マージは次回以降の手順 1 で反映する）。
 
 ## 5. してはいけないこと
 
