@@ -84,7 +84,7 @@ verification:           # 「この計算の検証」欄。verify.test.ts のテ
 **語彙を変えた PR は自動マージされない。** ワークフロー `語彙のレビュー`（`.github/workflows/vocabulary.yml`）の必須チェック `vocabulary` が、編集担当のレビューを待つ。
 
 1. PR に `needs-vocabulary-review` のラベルが自動で付き、`vocabulary` が失敗する（ほかのチェックが通っていても、マージは保留になる）。
-2. 編集担当（クラウド・毎晩 20:00。手順は [agents/editor.md](agents/editor.md)）が上の基準でレビューする。
+2. 編集担当が上の基準でレビューする（手順は [agents/editor.md](agents/editor.md) の 1.5）。ラベルが付くと、PR のラベルで起動するクラウドのタスクがすぐにレビューし、漏れたものは毎晩 20:00 の編集担当が拾う（[agents/README.md](agents/README.md) の「語彙のレビュー」）。
    - 承認: `vocabulary-approved` を付ける。`vocabulary` が通り、自動マージされる。
    - 差し戻し: 理由と代わりに使える既存の語を PR にコメントし、`vocabulary-rejected` を付ける。PR を出した側は、既存の語に直して `taxonomy.ts` の変更を外す（`vocabulary` が通る）か、語彙の変更を見直して push する（レビューのやり直しになる）。
 3. 承認・差し戻しのあとに `taxonomy.ts` がさらに変わると、ラベルは外れてレビューをやり直す。
