@@ -16,9 +16,10 @@
 ## 公開後レビュー
 
 - CI（ジョブ `check`: 型チェック・数値検証を含むテスト・ビルド）が通った PR は自動でマージして公開する。ユーザーのレビューは公開 **後** に行い、問題があれば取り下げる。
-  - main はブランチ保護で `check`・`vocabulary` の成功を必須にしている（レビュー必須・最新の main の取り込み必須は付けない。管理者は対象外）。リポジトリは auto-merge を許可し、マージ後にブランチを自動で消す。
+  - main はブランチ保護で `check`・`vocabulary`・`owner-approval` の成功を必須にしている（レビュー必須・最新の main の取り込み必須は付けない。管理者は対象外）。リポジトリは auto-merge を許可し、マージ後にブランチを自動で消す。
   - PR を出したら `gh pr merge <番号> --auto --merge` で自動マージを設定する。
-- 例外: 分類の語彙（`src/lib/taxonomy.ts`。frontmatter の `equations`・`tags` に書ける語）を変える PR は、編集担当（エージェント）のレビューを通してからマージする。必須チェック `vocabulary`（`.github/workflows/vocabulary.yml`）が、ラベル `vocabulary-approved` が付くまで失敗する。基準と手順は [docs/adding-a-phenomenon.md](docs/adding-a-phenomenon.md) の「分類の語彙」。
+- 例外: 分類の語彙（`src/site/taxonomy.ts`。frontmatter の `equations`・`tags` に書ける語）を変える PR は、編集担当（エージェント）のレビューを通してからマージする。必須チェック `vocabulary`（`.github/workflows/vocabulary.yml`）が、ラベル `vocabulary-approved` が付くまで失敗する。基準と手順は [docs/adding-a-phenomenon.md](docs/adding-a-phenomenon.md) の「分類の語彙」。
+- 例外: エージェントの手順（`docs/agents/`）と CI・GitHub の設定（`.github/`）を変える PR は、オーナー（ユーザー）の承認を通してからマージする。必須チェック `owner-approval`（`.github/workflows/owner-approval.yml`）が、ラベル `owner-approved` が付くまで失敗する。エージェントはこのラベルを付け外ししない。注意を促す仕組みで、同じアカウントの権限で動くエージェントを技術的には止められない（[docs/agents/README.md](docs/agents/README.md)）。
 - 査読の状態（ユーザーが数学的に確かめたか）は Notion の題材データベースのステータス（公開（未査読）／公開済み）だけで管理し、サイトには出さない。frontmatter にも項目を持たないので、「公開済み」になってもサイト側の PR は要らない。
 - arXiv などの preprint も題材にする。preprint に基づくページは frontmatter の `preprint: { arxiv, version }` で「査読前の preprint に基づく」旨と arXiv へのリンクを出す。
 - 取り下げはページのフォルダごと削除する PR。書き方と手順は [docs/adding-a-phenomenon.md](docs/adding-a-phenomenon.md) の「公開後レビュー」。
@@ -36,12 +37,12 @@
 ## 構成
 
 - `src/solvers/` — FFT と方程式ごとの時間発展（周期境界 1 次元の Strang 分割 split-step Fourier: `i u_t + α u_xx + κ|u|^{2σ}u = 0`（σ は省略時 1。設定の `stopAt` で max|u| が閾値に達したら打ち切る）。3 次元球対称の立方 NLS を v = r u の奇関数延長で解く `radial.ts`（基底状態 Q と適応的な時間刻みを含む）、KdV `u_t + 6uu_x + u_xxx = 0` を擬スペクトル法 + 積分因子 RK4 で解く `kdv.ts`、分散関係 ω(k) をもつ線形の方程式（線形 Schrödinger・Airy・Klein–Gordon の正の枝・移流など）を Fourier 乗数 e^{−iω(k)t} で厳密に解く `linear.ts`、sine-Gordon `u_tt − u_xx + sin u = 0` を Fourier スペクトル法 + 4 次の Yoshida 合成の分割法（線形 Klein–Gordon の厳密な流れと sin の項）で解き、キンクの巻き数を直線を引いて周期化する `sineGordon.ts`）。
-- `src/lib/` — 保存量（`conserved.ts`）、厳密解（`exact.ts`）、ノルム（`norms.ts`）、`sim.ts` の型と共通処理（`simulation.ts`）、`index.mdx` の frontmatter のスキーマ（`frontmatter.ts`。`content.config.ts` とテストが共用）、`equations`・`tags` の語彙（`taxonomy.ts`）、事前計算の型（`precompute.ts`）。
+- `src/lib/` — 保存量（`conserved.ts`）、厳密解（`exact.ts`）、ノルム（`norms.ts`）、`sim.ts` の型と共通処理（`simulation.ts`）、`index.mdx` の frontmatter のスキーマ（`frontmatter.ts`。`content.config.ts` とテストが共用）、事前計算の型（`precompute.ts`）。
 - `src/components/` — React の可視化部品と、一覧の検証の種類と件数の印（`Checks.astro`）。パラメータは URL のクエリに保存する。
   - `Simulation.tsx` が island のベンチ（ステージ + 操作のレール + その下のずれのグラフと読み出しの台）。再生の速さ、1 コマ送り、キーボード操作（Space・→）、位相の色の切り替え（既定は切。|u| の単色）、PNG・CSV の保存（`exportFrame.ts`）を持つ。レールは使う頻度の順（再生 → 速さ → やってみる → パラメータ → 表示と保存（たためる。広い画面では開いておく））。60rem 以下では縦に積み、ステージと再生の列を画面の上に留める（sticky。ステージの高さは `--stage-h` に書く。高さ 30rem 未満では留めない）。「やってみる」を押して線グラフが画面の外なら、ステージまでスクロールする。
   - `FieldPlot.tsx` が線グラフと |u| の下の塗り。`PlanePlot.tsx` は 2 次元の計算（`nls2d`）のときだけ線グラフの上に出す平面 (x, y) の図（xRange の正方形を一辺 160 点以下に間引いて Worker から受け取る。点線が線グラフと時空図の断面 y = 0）。`SpacetimeStrip.tsx` は再生中に積み上がる時空図の帯で、クリック・ドラッグ・↑↓ で計算済みの時刻へ戻れる。戻るときのコマは `frameHistory.ts` が間引いて持つ（上限 32 MB）。`DriftChart.tsx` は保存量のずれと厳密解との誤差を対数目盛りで描く。
   - `sim.worker.ts` が Web Worker での計算。`PhaseDiagram.tsx` が散乱と爆発の相図。
-- `src/site/` — 一覧の絞り込み（方程式は OR、タグは AND。状態は `?eq=…&tag=…`）と関連ページ（同じ方程式 2 点・同じタグ 1 点）の規則（`filter.ts`）と、道筋（段階 `level` 0〜3 と前提 `requires`。規則・この先・入口（前提なし）・段階順（段階 → 同じ段階の中で前提が先）・図の列（段階 0 は線形／非線形の段に分けない）。`pathway.ts`。DOM と zod に触れない）と、トップの一覧の並べ方（段階順／新しい順。`?sort=new` と localStorage）と新着（新しい順に 3 件、3 件目と同じ日は含める、30 日より前は外す。日本時間）の規則（`listing.ts`）。トップの `<script>` と `PhenomenonLayout.astro` が使う。`pageSchema.ts` は frontmatter のスキーマ全体（`src/lib/frontmatter.ts` + `level`・`requires`。`src/lib` を変えると事前計算のハッシュが変わるので、道筋の項目はここで足す）。
+- `src/site/` — 一覧の絞り込み（方程式は OR、タグは AND。状態は `?eq=…&tag=…`）と関連ページ（同じ方程式 2 点・同じタグ 1 点）の規則（`filter.ts`）と、道筋（段階 `level` 0〜3 と前提 `requires`。規則・この先・入口（前提なし）・段階順（段階 → 同じ段階の中で前提が先）・図の列（段階 0 は線形／非線形の段に分けない）。`pathway.ts`。DOM と zod に触れない）と、トップの一覧の並べ方（段階順／新しい順。`?sort=new` と localStorage）と新着（新しい順に 3 件、3 件目と同じ日は含める、30 日より前は外す。日本時間）の規則（`listing.ts`）。トップの `<script>` と `PhenomenonLayout.astro` が使う。`taxonomy.ts` は `equations`・`tags` の語彙（スキーマは `src/lib/frontmatter.ts` がここから読む。語彙を足すだけで事前計算のハッシュが変わらないよう、`src/lib` に置かない）。`pageSchema.ts` は frontmatter のスキーマ全体（`src/lib/frontmatter.ts` + `level`・`requires`。`src/lib` を変えると事前計算のハッシュが変わるので、道筋の項目はここで足す）。
 - `src/viz/` — 見た目のための計算（solver の結果を並べて色にするだけで、計算の中身には触れない）: カラーマップ（`colormap.ts`。sequential と、複素数の位相を見せる domain coloring（明るさ = |u|、色 = 等輝度の色相環で arg u）。トップの図・サムネイル・現象ページのベンチの既定は |u| の sequential。domain coloring はベンチで読み手が「位相 arg u を色で表示」を入れたときだけ使う）、時空図のラスタ（`spacetime.ts`・`runSpacetime.ts`）、一覧のサムネイルとトップの図の静止画をビルド時に作る処理（`thumbnails.ts`・`png.ts`。`src/pages/spacetime/` が `/spacetime/<slug>.png` を出す）。事前計算のハッシュ（`scripts/precompute.ts`）は `src/lib`・`src/solvers` を含むので、見た目だけのコードは `src/lib` に置かず、ここに置く（置くと Cloud Run の再計算が走る）。
 - `src/hero/` — トップの図「広がる／まとまる」。focusing 立方 NLS に A e^{−x²/2} を置き振幅だけを動かす。`sim.ts`（設定と、画面の文の主張に使う数値）・`run.ts`（Worker `src/components/hero.worker.ts`・ビルド時の静止画・テストが共用する計算）・`view.ts`（横長と縦長の範囲）・`verify.test.ts`（小振幅で max|u| の傾き −1/2、大振幅で中心に残る、保存量、収束）。表示は `src/components/HeroSpread.tsx`（最初はビルド時の静止画 `/spacetime/hero-*.png` と曲線を出し、つまみを動かすと Worker で計算し直して重ねる）。
 - `src/styles/global.css` — 色・書体・型の段階のトークン（`:root`）と全体の組み方。色はデータ（ステージの上）だけが持ち、紙と墨は無彩色に近い。ステージの色は `src/viz/colormap.ts` の `STAGE` と揃える。
@@ -66,7 +67,8 @@ firebase deploy --only hosting   # 手元から本番へデプロイ（build の
 
 ## 題材の管理（Notion）
 
-- 題材は Notion の親ページ「数学可視化サイト」（運用ルールを記載）の下のデータベース「題材」で管理する。リポジトリは公開なので、ページの URL や data source の ID はここに書かない。定期実行のエージェントは指示文に、手元のセッションはコミットしない `CLAUDE.local.md` に持つ（無ければ Notion を名前で検索する）。
+- 題材は Notion の親ページ「数学可視化サイト」（運用ルールを記載）の下のデータベース「題材」で管理する。リポジトリは公開なので、ページの URL や data source の ID はここに書かない。クラウドのエージェントは入口の指示文に、手元のセッションはコミットしない `CLAUDE.local.md` に持つ（無ければ Notion を名前で検索する）。
+- 題材選び（編集担当・毎晩 20:00）と実装（実装担当・毎朝 6:00）は、Claude Code のクラウドのスケジュールで動くエージェントが行う（時刻は日本時間）。手順の正本は [docs/agents/](docs/agents/README.md)。クラウドのタスクの指示文は、`origin/main` の手順書を読ませる入口だけで、その全文も docs/agents/README.md にある。
 - 実装するのはステータスが「採用」の題材だけ。手順は親ページの運用ルールに従う。
 - ステータスの流れ: 提案 → 採用 → 作業中 → レビュー待ち（PR が CI 待ち・CI 失敗）→ 公開（未査読）→ 公開済み（ユーザーが査読済み）。ほかに 取り下げ（公開をやめる）、見送り（作らない）、控え（編集担当が入れ替えで提案から外した。提案に戻せる）。
   - 「公開（未査読）」と「公開済み」の違いは Notion の中だけにあり、サイトの表示は同じ。

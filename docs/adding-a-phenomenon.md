@@ -49,8 +49,8 @@ title: ページの題名
 summary: 一覧に出す 1〜2 文の説明
 equation: i\,\partial_t u + \partial_x^2 u = 0   # KaTeX の display 数式。$$ は付けない
 published: 2026-11-23   # 公開日。PR を出す日（日本時間）。一覧の「新しい順」と新着（「新」の印）はこの日付で決まる
-equations: [linear-schrodinger]   # 扱う方程式。1 つ以上。src/lib/taxonomy.ts の EQUATIONS のキー
-tags: [dispersion, exact-solution]  # 現象・概念。src/lib/taxonomy.ts の TAGS のキー（下の「分類の語彙」）
+equations: [linear-schrodinger]   # 扱う方程式。1 つ以上。src/site/taxonomy.ts の EQUATIONS のキー
+tags: [dispersion, exact-solution]  # 現象・概念。src/site/taxonomy.ts の TAGS のキー（下の「分類の語彙」）
 level: 2                # 段階 0〜3（下の「段階と前提」）
 requires: [nls-soliton] # 直接の前提のページの slug。無ければ省くか []
 linear: true            # 任意。線形の方程式だけを扱うページ（下の「段階と前提」）
@@ -71,10 +71,10 @@ verification:           # 「この計算の検証」欄。verify.test.ts のテ
 
 ### 分類の語彙（equations・tags）
 
-`equations` と `tags` には、`src/lib/taxonomy.ts` にある語のキーだけを書ける（それ以外はスキーマが弾く）。一覧での絞り込みや方程式ごとのまとめに使うので、表記ゆれを作らないために語彙を固定している。
+`equations` と `tags` には、`src/site/taxonomy.ts` にある語のキーだけを書ける（それ以外はスキーマが弾く）。一覧での絞り込みや方程式ごとのまとめに使うので、表記ゆれを作らないために語彙を固定している。
 
 - まず既存の語から選ぶ。各語の `description` に、どんなページに付けるかが書いてある。方程式の名前はタグにしない（`equations` に書く）。
-- 既存の語で言い表せないときだけ、同じ PR で `src/lib/taxonomy.ts` に語を足してよい。足す基準:
+- 既存の語で言い表せないときだけ、同じ PR で `src/site/taxonomy.ts` に語を足してよい。足す基準:
   - 既存の語の同義語・言い換え・細分ではない。
   - タグは、今あるページと Notion の題材（提案・採用）を合わせて 2 件以上に付く。
   - 方程式は Notion の題材データベースの「方程式」の選択肢と揃える（無ければ編集担当が Notion にも足す）。
@@ -84,7 +84,7 @@ verification:           # 「この計算の検証」欄。verify.test.ts のテ
 **語彙を変えた PR は自動マージされない。** ワークフロー `語彙のレビュー`（`.github/workflows/vocabulary.yml`）の必須チェック `vocabulary` が、編集担当のレビューを待つ。
 
 1. PR に `needs-vocabulary-review` のラベルが自動で付き、`vocabulary` が失敗する（ほかのチェックが通っていても、マージは保留になる）。
-2. 編集担当（ローカル・毎日 21:00）が上の基準でレビューする。
+2. 編集担当（クラウド・毎晩 20:00。手順は [agents/editor.md](agents/editor.md)）が上の基準でレビューする。
    - 承認: `vocabulary-approved` を付ける。`vocabulary` が通り、自動マージされる。
    - 差し戻し: 理由と代わりに使える既存の語を PR にコメントし、`vocabulary-rejected` を付ける。PR を出した側は、既存の語に直して `taxonomy.ts` の変更を外す（`vocabulary` が通る）か、語彙の変更を見直して push する（レビューのやり直しになる）。
 3. 承認・差し戻しのあとに `taxonomy.ts` がさらに変わると、ラベルは外れてレビューをやり直す。
@@ -196,7 +196,7 @@ PR の本文には、検証テストの実測値（誤差、収束の次数、�
 
 ## 8. 公開後レビュー
 
-CI（ジョブ `check`: 型チェック・数値検証を含むテスト・ビルド）が通った PR は自動でマージされ、本番に公開される。ただし分類の語彙（`src/lib/taxonomy.ts`）を変えた PR は、編集担当のレビュー（必須チェック `vocabulary`。「分類の語彙」）を通す。ユーザー（著者）のレビューは公開の **あと** に行う。
+CI（ジョブ `check`: 型チェック・数値検証を含むテスト・ビルド）が通った PR は自動でマージされ、本番に公開される。ただし分類の語彙（`src/site/taxonomy.ts`）を変えた PR は、編集担当のレビュー（必須チェック `vocabulary`。「分類の語彙」）を通す。エージェントの手順（`docs/agents/`）と CI の設定（`.github/`）を変えた PR は、オーナーの承認（ラベル `owner-approved`。必須チェック `owner-approval`。[agents/README.md](agents/README.md)）を通す。ユーザー（著者）のレビューは公開の **あと** に行う。
 
 ### 査読の状態
 
