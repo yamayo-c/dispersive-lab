@@ -18,6 +18,7 @@
 - CI（ジョブ `check`: 型チェック・数値検証を含むテスト・ビルド）が通った PR は自動でマージして公開する。ユーザーのレビューは公開 **後** に行い、問題があれば取り下げる。
   - main はブランチ保護で `check`・`vocabulary`・`owner-approval` の成功を必須にしている（レビュー必須・最新の main の取り込み必須は付けない。管理者は対象外）。リポジトリは auto-merge を許可し、マージ後にブランチを自動で消す。
   - PR を出したら `gh pr merge <番号> --auto --merge` で自動マージを設定する。
+  - クラウドでは gh の GraphQL が 403 になり、`gh pr create`・`gh pr list`・`gh pr merge --auto` が止まることがある。そのときは環境にある GitHub のツールか `gh api`（REST）で PR を作り、必須チェック（`check`・`vocabulary`・`owner-approval`）がすべて成功したのを確かめてからマージする（管理者の権限ではブランチ保護を飛び越えてマージできてしまうので、確認を省かない）。
 - 例外: 分類の語彙（`src/site/taxonomy.ts`。frontmatter の `equations`・`tags` に書ける語）を変える PR は、編集担当（エージェント）のレビューを通してからマージする。必須チェック `vocabulary`（`.github/workflows/vocabulary.yml`）が、ラベル `vocabulary-approved` が付くまで失敗する。基準と手順は [docs/adding-a-phenomenon.md](docs/adding-a-phenomenon.md) の「分類の語彙」。
 - 例外: エージェントの手順（`docs/agents/`）と CI・GitHub の設定（`.github/`）を変える PR は、オーナー（ユーザー）の承認を通してからマージする。必須チェック `owner-approval`（`.github/workflows/owner-approval.yml`）が、ラベル `owner-approved` が付くまで失敗する。エージェントはこのラベルを付け外ししない。注意を促す仕組みで、同じアカウントの権限で動くエージェントを技術的には止められない（[docs/agents/README.md](docs/agents/README.md)）。
 - 査読の状態（ユーザーが数学的に確かめたか）は Notion の題材データベースのステータス（公開（未査読）／公開済み）だけで管理し、サイトには出さない。frontmatter にも項目を持たないので、「公開済み」になってもサイト側の PR は要らない。
@@ -77,4 +78,6 @@ firebase deploy --only hosting   # 手元から本番へデプロイ（build の
 
 ## GitHub
 
-- リモートのオーナーは `yamayo-c`。gh コマンドは `GH_TOKEN=$(gh auth token --user yamayo-c)` を付けて実行する。
+- リモートのオーナーは `yamayo-c`。
+- 開発はふだん claude.ai のプロジェクト「dispersive-lab」（クラウド）のスレッドで行う。main から作業用のブランチを切って PR を出し、main に直接 push しない。
+- PC（手元のセッション）で gh を使うときは、`GH_TOKEN=$(gh auth token --user yamayo-c)` を付けて実行する。クラウドの gh は環境が設定済みなので要らない。
