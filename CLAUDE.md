@@ -78,8 +78,8 @@ firebase deploy --only hosting   # 手元から本番へデプロイ（build の
 
 ## インフラ（GCP）
 
-- 権限（SA・IAM・Workload Identity 連携）、データを持つもの（バケットなど）、お金がかかり続けるもの（Cloud Run のジョブの枠・予算など）は、非公開のリポジトリ `yamayo-c/gcp-infra` が Terraform で管理する（このプロジェクトの取り込みは 2026-12 時点でこれから）。claude.ai のプロジェクト「dispersive-lab」のスレッドには gcp-infra も入っている。手順と決まりは gcp-infra の AGENTS.md。
-- [docs/deploy.md](docs/deploy.md) にある gcloud の手順（Workload Identity 連携・事前計算・予算）は、gcp-infra に取り込むまでの記録。手では流さない。
+- 権限（SA・IAM・Workload Identity 連携）、データを持つもの（バケットなど）、お金がかかり続けるもの（予算など）、Firebase のプロジェクトと Hosting のサイト（入れ物だけ。中身のデプロイはこのリポジトリの CI）は、非公開のリポジトリ `yamayo-c/gcp-infra` が Terraform で管理する（2026-12-05 に取り込み済み。root は gcp-infra の `projects/dispersive-lab/`）。Cloud Run のジョブ `precompute` の定義と実行は、このリポジトリの `scripts/precompute.ts` が持つ（gcp-infra はジョブが使う SA・権限・バケットだけを持つ）。claude.ai のプロジェクト「dispersive-lab」のスレッドには gcp-infra も入っている。手順と決まりは gcp-infra の AGENTS.md。
+- [docs/deploy.md](docs/deploy.md) の「認証」「事前計算」の節は、値の説明だけを残している。作ったときの gcloud の手順は、gcp-infra に取り込んだので消した（git の履歴にある）。手で作り直したり変えたりしない。変えるときは gcp-infra の PR → CI の apply。
 - 新しく要るものは、同じスレッドで gcp-infra の PR → gcp-infra の CI の apply → このリポジトリの PR の順に進める。
 
 ## GitHub

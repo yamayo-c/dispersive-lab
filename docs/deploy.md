@@ -32,6 +32,8 @@ firebase hosting:channel:deploy pr-<番号> --expires 7d
 
 ### 認証（Workload Identity 連携。鍵は持たない）
 
+WIF・SA・ロール・バケット・予算は、非公開のリポジトリ `yamayo-c/gcp-infra` の `projects/dispersive-lab/`（`github.tf`・`precompute.tf`・`budget.tf`）が Terraform で持つ。変えるときは gcp-infra の PR → gcp-infra の CI の apply の順に進め、gcloud やコンソールで手で変えない（手順と決まりは gcp-infra の AGENTS.md）。もとは gcloud で作り、2026-12-05 に gcp-infra に取り込んだ。作ったときの gcloud の手順は、手で流されないようこの文書から消した（git の履歴にある）。この節の値は説明のための写しで、正本は gcp-infra。
+
 GitHub Actions が発行する OIDC のトークンを、Google Cloud の短時間のアクセストークンに交換する。漏れて困る長期の鍵は、GitHub のシークレットにも手元にも無い。
 
 - ワークフローに `permissions: id-token: write` を付け、`google-github-actions/auth` に `workload_identity_provider` と `service_account` を渡す。
@@ -56,26 +58,13 @@ GH_TOKEN=$(gh auth token --user yamayo-c) gh api -X PUT repos/yamayo-c/dispersiv
 EOF
 ```
 
-### 作ったときの手順
+### 鍵が無いことの確かめ方
+
+読み取りだけのコマンド。gcloud の認証が要るので PC で実行する。何も出なければ、ユーザーが作った鍵は無い。
 
 ```sh
-# gcloud は uv の Python を指定して動かす（そのままでは Microsoft Store のエイリアスに解決されて動かない）
-export CLOUDSDK_PYTHON=$(uv python find)
-P=dispersive-lab; N=282451486766; SA=github-deploy@$P.iam.gserviceaccount.com
-# リポジトリとオーナーの ID: GH_TOKEN=$(gh auth token --user yamayo-c) gh api repos/yamayo-c/dispersive-lab --jq '.id, .owner.id'
-gcloud iam service-accounts create github-deploy --project $P --display-name "GitHub Actions deploy"
-gcloud projects add-iam-policy-binding $P --member serviceAccount:$SA --role roles/firebasehosting.admin --condition=None
-gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project $P
-gcloud iam workload-identity-pools create github --project $P --location global --display-name "GitHub Actions"
-gcloud iam workload-identity-pools providers create-oidc dispersive-lab --project $P --location global --workload-identity-pool github \
-  --display-name "yamayo-c/dispersive-lab" --issuer-uri "https://token.actions.githubusercontent.com" \
-  --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_id=assertion.repository_id,attribute.repository_owner_id=assertion.repository_owner_id,attribute.ref=assertion.ref,attribute.event_name=assertion.event_name" \
-  --attribute-condition "assertion.repository_id == '1468066094' && assertion.repository_owner_id == '71954432'"
-gcloud iam service-accounts add-iam-policy-binding $SA --project $P --role roles/iam.workloadIdentityUser \
-  --member "principalSet://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/github/attribute.repository_id/1468066094"
+gcloud iam service-accounts keys list --iam-account github-deploy@dispersive-lab.iam.gserviceaccount.com --managed-by=user
 ```
-
-鍵が残っていないことは `gcloud iam service-accounts keys list --iam-account $SA --managed-by=user` で確かめられる（何も出ない）。
 
 ## キャッシュ（Cache-Control）
 
@@ -91,30 +80,14 @@ gcloud iam service-accounts add-iam-policy-binding $SA --project $P --role roles
 
 ## 事前計算（Cloud Run Jobs）
 
+WIF・SA・ロール・バケット・予算は gcp-infra の `projects/dispersive-lab/`（`github.tf`・`precompute.tf`・`budget.tf`）が Terraform で持つ（この節ではバケット・ジョブ用サービスアカウントとその権限が `precompute.tf`、予算が `budget.tf`）。変えるときは gcp-infra の PR → gcp-infra の CI の apply。2026-12-05 に gcp-infra に取り込んだので、作ったときの gcloud の手順はこの文書から消した（git の履歴にある）。下の値は説明のための写しで、正本は gcp-infra。ジョブ `precompute` の定義と実行だけは gcp-infra ではなく、このリポジトリの `scripts/precompute.ts` が持つ。
+
 2026-11-23 に導入した（ユーザーの承認済み）。プロジェクトは Blaze プランで、請求先アカウントは Google Developer Program のクレジットが入るもの。使い方は [adding-a-phenomenon.md](adding-a-phenomenon.md) の「ブラウザで間に合わない計算」。
 
 - ジョブ: `precompute`（`asia-northeast1`）。定義は `scripts/precompute.ts` の中にあり、計算が要るときに `sync` が作り直す（イメージは `.node-version` の Node）。公開リポジトリから指定のコミットを取ってきて `run` を呼ぶ。
 - バケット: `gs://dispersive-lab-precomputed`（非公開）。`data/<slug>/<ハッシュ>/` に結果、`done/<slug>/<ハッシュ>/<タスク番号>` に完了の印。ジョブはバケットを `/out` にマウントして書き、完了の印があるタスクは計算しない。
 - ジョブ用サービスアカウント: `precompute-job@dispersive-lab.iam.gserviceaccount.com`。ロールはバケットへの `roles/storage.objectAdmin` だけ。
 - 予算: クレジットを差し引いた費用で月 1,000 円（50%・90%・100% で請求先アカウントの管理者にメール）。
-
-作ったときの手順:
-
-```sh
-export CLOUDSDK_PYTHON=$(uv python find)
-P=dispersive-lab; B=dispersive-lab-precomputed
-JOB=precompute-job@$P.iam.gserviceaccount.com; GH=github-deploy@$P.iam.gserviceaccount.com
-gcloud services enable run.googleapis.com billingbudgets.googleapis.com cloudbilling.googleapis.com --project $P
-gcloud storage buckets create gs://$B --project $P --location asia-northeast1 --uniform-bucket-level-access --public-access-prevention
-gcloud iam service-accounts create precompute-job --project $P
-gcloud storage buckets add-iam-policy-binding gs://$B --member serviceAccount:$JOB --role roles/storage.objectAdmin
-gcloud storage buckets add-iam-policy-binding gs://$B --member serviceAccount:$GH --role roles/storage.objectViewer
-gcloud projects add-iam-policy-binding $P --member serviceAccount:$GH --role roles/run.developer --condition=None
-gcloud iam service-accounts add-iam-policy-binding $JOB --project $P --member serviceAccount:$GH --role roles/iam.serviceAccountUser
-gcloud billing budgets create --billing-project=$P --billing-account=<請求先アカウントの ID> --display-name="dispersive-lab（クレジット差し引き後）" \
-  --budget-amount=1000JPY --filter-projects=projects/$P --credit-types-treatment=include-all-credits \
-  --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0
-```
 
 ## アクセス解析（Google Analytics）
 
