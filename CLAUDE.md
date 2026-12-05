@@ -76,6 +76,12 @@ firebase deploy --only hosting   # 手元から本番へデプロイ（build の
   - 「公開済み」「取り下げ」「見送り」はユーザーが決める。エージェントはそれに合わせて PR を出す（「取り下げ」→ フォルダを消す PR。「公開済み」「見送り」はサイト側の変更なし）だけで、ステータスを自分の判断で戻さない。
   - 「控え」は編集担当だけが使う（提案者 = エージェントの提案を、手薄な題材の提案と入れ替えるときに移す）。オーナーの「見送り」とは別物で、サイト側の変更は要らない。
 
+## インフラ（GCP）
+
+- 権限（SA・IAM・Workload Identity 連携）、データを持つもの（バケットなど）、お金がかかり続けるもの（Cloud Run のジョブの枠・予算など）は、非公開のリポジトリ `yamayo-c/gcp-infra` が Terraform で管理する（このプロジェクトの取り込みは 2026-12 時点でこれから）。claude.ai のプロジェクト「dispersive-lab」のスレッドには gcp-infra も入っている。手順と決まりは gcp-infra の AGENTS.md。
+- [docs/deploy.md](docs/deploy.md) にある gcloud の手順（Workload Identity 連携・事前計算・予算）は、gcp-infra に取り込むまでの記録。手では流さない。
+- 新しく要るものは、同じスレッドで gcp-infra の PR → gcp-infra の CI の apply → このリポジトリの PR の順に進める。
+
 ## GitHub
 
 - リモートのオーナーは `yamayo-c`。
