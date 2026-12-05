@@ -62,7 +62,7 @@ describe("frontmatter のスキーマ", () => {
     }
   });
 
-  it("equations と tags は src/lib/taxonomy.ts の語彙だけ", () => {
+  it("equations と tags は src/site/taxonomy.ts の語彙だけ", () => {
     expect(phenomenonSchema.parse(base).tags).toEqual([]);
     expect(phenomenonSchema.safeParse({ ...base, tags: ["soliton", "exact-solution"] }).success).toBe(true);
     for (const bad of [

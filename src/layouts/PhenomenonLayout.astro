@@ -3,7 +3,7 @@ import { getCollection, type CollectionEntry } from "astro:content";
 import katex from "katex";
 import Simulation from "../components/Simulation";
 import { arxivUrl, formatDate } from "../lib/frontmatter";
-import { EQUATIONS, TAGS } from "../lib/taxonomy";
+import { EQUATIONS, TAGS } from "../site/taxonomy";
 import { filterHref, related } from "../site/filter";
 import { dependents, isFormulaFree, levelLabel, LEVELS } from "../site/pathway";
 import { thumbnailUrl } from "../viz/thumbnails";

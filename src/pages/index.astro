@@ -4,7 +4,7 @@ import katex from "katex";
 import Checks from "../components/Checks.astro";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { formatDate, newestFirst } from "../lib/frontmatter";
-import { EQUATION_IDS, EQUATIONS, TAG_IDS, TAGS } from "../lib/taxonomy";
+import { EQUATION_IDS, EQUATIONS, TAG_IDS, TAGS } from "../site/taxonomy";
 import { DEFAULT_SORT, newestOrder, newPages, SORT_LABELS, SORTS, tokyoDate } from "../site/listing";
 import { isEntry, levelSections, mapColumns } from "../site/pathway";
 import HeroSpread from "../components/HeroSpread";
@@ -296,7 +296,7 @@ const firstSplit = columns.find((c) => c.split)?.index;
 </BaseLayout>
 
 <script>
-  import { EQUATION_IDS, TAG_IDS } from "../lib/taxonomy";
+  import { EQUATION_IDS, TAG_IDS } from "../site/taxonomy";
   import { filterToQuery, isEmpty, matches, parseFilter, queryString, toggle, type Filter } from "../site/filter";
   import { DEFAULT_SORT, isFresh, parseSort, resolveSort, SORT_STORAGE_KEY, sortToQuery, tokyoDate, type Sort } from "../site/listing";
 

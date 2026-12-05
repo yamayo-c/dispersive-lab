@@ -1,9 +1,12 @@
 import { z } from "astro/zod";
-import { EQUATION_IDS, TAG_IDS } from "./taxonomy";
+import { EQUATION_IDS, TAG_IDS } from "../site/taxonomy";
 
 /**
  * 現象ページ（src/content/phenomena/<slug>/index.mdx）の frontmatter のスキーマ。
  * src/content.config.ts（Astro のコレクション）と tests/conventions.test.ts（規約のテスト）の両方が使う。
+ *
+ * 語彙（equations・tags に書ける語）は src/lib ではなく src/site/taxonomy.ts に置く。src/lib を変えると
+ * 事前計算のハッシュ（scripts/precompute.ts）が変わり、語彙を足すだけで Cloud Run の再計算が走るため。
  */
 
 /** arXiv の番号。新形式 2401.01234 と旧形式 math/0601001・math.AP/0601001 を受け付ける（版の v は付けない） */
@@ -27,12 +30,12 @@ export const phenomenonSchema = z.object({
       .regex(/^\d{4}-\d{2}-\d{2}$/, "公開日は YYYY-MM-DD（例 2026-11-23）")
       .refine(isCalendarDate, "存在しない日付"),
   ),
-  /** 扱う方程式（src/lib/taxonomy.ts の EQUATIONS のキー）。1 つ以上、重複なし */
+  /** 扱う方程式（src/site/taxonomy.ts の EQUATIONS のキー）。1 つ以上、重複なし */
   equations: z
     .array(z.enum(EQUATION_IDS))
     .min(1)
     .refine((a) => new Set(a).size === a.length, "equations に同じものを 2 回書かない"),
-  /** 現象・概念のタグ（src/lib/taxonomy.ts の TAGS のキー）。重複なし */
+  /** 現象・概念のタグ（src/site/taxonomy.ts の TAGS のキー）。重複なし */
   tags: z
     .array(z.enum(TAG_IDS))
     .default([])
