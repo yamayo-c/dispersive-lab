@@ -143,3 +143,28 @@ export function sineGordonEnergy(
   const grad = gradientNormSquared(grid, { re: w, im: new Float64Array(grid.n) }, fft) + slope * slope * grid.length;
   return local + grad / 2;
 }
+
+/**
+ * 立方の非線形 Klein–Gordon 方程式 u_tt − u_xx + u = λu³ のエネルギー
+ *
+ *     E[u, u_t] = ∫ ( u_t²/2 + u_x²/2 + u²/2 − λu⁴/4 ) dx
+ *
+ * （src/solvers/kleinGordon.ts の CubicKleinGordon。u は周期関数。∫ u_x² は Parseval の等式で計算する）。
+ */
+export function kleinGordonEnergy(
+  grid: Grid1D,
+  u: Float64Array,
+  ut: Float64Array,
+  lambda: number,
+  fft: FFT = new FFT(grid.n),
+): number {
+  let local = 0;
+  for (let j = 0; j < grid.n; j++) {
+    const uj = u[j]!;
+    const u2 = uj * uj;
+    local += ut[j]! * ut[j]! / 2 + u2 / 2 - (lambda * u2 * u2) / 4;
+  }
+  local *= gridSpacing(grid);
+  const grad = gradientNormSquared(grid, { re: u, im: new Float64Array(grid.n) }, fft);
+  return local + grad / 2;
+}

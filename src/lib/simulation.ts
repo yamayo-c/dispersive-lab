@@ -3,6 +3,7 @@ import { FputSolver } from "../solvers/fput";
 import { KdvSolver } from "../solvers/kdv";
 import { LinearDispersive } from "../solvers/linear";
 import { CubicNLS2D } from "../solvers/nls2d";
+import { CubicKleinGordon } from "../solvers/kleinGordon";
 import { SchrodingerSplitStep, type SchrodingerEquation } from "../solvers/schrodinger";
 import { SineGordonSolver } from "../solvers/sineGordon";
 
@@ -170,6 +171,41 @@ export interface SineGordonSetup {
 }
 
 /**
+ * 立方の非線形 Klein–Gordon 方程式 u_tt − u_xx + u = λu³（u は実数値、周期境界）を Fourier スペクトル法 + 4 次の分割法で解く計算の設定。
+ * src/solvers/kleinGordon.ts の CubicKleinGordon。状態は (u, u_t)。
+ */
+export interface KleinGordonSetup {
+  kind: "klein-gordon";
+  grid: Grid1D;
+  /** 非線形項の係数 λ（λ > 0 で復元力が弱まる側、λ < 0 で強まる側、λ = 0 で線形） */
+  lambda: number;
+  /** 時間刻み */
+  dt: number;
+  /** 描画 1 回あたりに進めるステップ数 */
+  stepsPerFrame: number;
+  /** ここまで進めたら止める時刻（dt の整数倍にする） */
+  tEnd: number;
+  /** 初期値 [u(x, 0), u_t(x, 0)] */
+  initial: (x: number) => readonly [number, number];
+  /**
+   * 同じ初期値の線形 Klein–Gordon 方程式（λ = 0）の解を、比較のために破線で重ねる（任意。src/solvers/kleinGordon.ts の
+   * FreeKleinGordon で各時刻に厳密に求める）。厳密解ではないので、画面では「線形の解」と呼び、誤差は出さない。
+   */
+  linearReference?: boolean;
+  /**
+   * 表示の倍率（任意）。線グラフ・時空図の帯・一覧のサムネイル・CSV に、u の代わりに factor(t)·u を出す（計算と保存量には使わない）。
+   * 分散で t^{−1/2} のように減る解の形を、後の時刻まで同じ大きさで見せるために使う。label は縦軸の名前、column は CSV の列の名前。
+   */
+  displayScale?: { label: string; column: string; factor: (t: number) => number };
+  /** 時刻 t でグラフに重ねる縦線の印（任意） */
+  markers?: (t: number) => readonly Marker[];
+  /** 縦軸の表示範囲（省略時は初期値の最大値から決める） */
+  yRange?: readonly [number, number];
+  /** 横軸の表示範囲（省略時は区間全体） */
+  xRange?: readonly [number, number];
+}
+
+/**
  * 2 次元の立方 Schrödinger 方程式 i u_t + αΔu + κ|u|²u = 0 を周期の正方形 [xMin, xMin + L)² で split-step Fourier 法で解く計算の設定。
  * src/solvers/nls2d.ts の CubicNLS2D。画面（線グラフ・時空図・サムネイル）には x 軸（y = 0）の上の断面 u(x, 0, t) を出す。
  * 保存量・打ち切り・厳密解との誤差は 2 次元の場全体で測る。
@@ -237,7 +273,7 @@ export interface FputSetup {
 }
 
 /** 方程式の種類が増えたらここに union で足す */
-export type SimSetup = SchrodingerSetup | KdvSetup | LinearSetup | SineGordonSetup | Schrodinger2DSetup | FputSetup;
+export type SimSetup = SchrodingerSetup | KdvSetup | LinearSetup | SineGordonSetup | KleinGordonSetup | Schrodinger2DSetup | FputSetup;
 
 /** 時間発展の solver に共通の操作 */
 export interface SimSolver {
@@ -328,15 +364,39 @@ export function paramsToQuery(def: SimDefinition<SimSetup>, values: ParamValues,
   return q;
 }
 
-/** 実数の場として描くか（KdV・sine-Gordon と、Re u を描く線形の設定） */
+/** 実数の場として描くか（KdV・sine-Gordon・非線形 Klein–Gordon と、Re u を描く線形の設定） */
 export function isRealView(setup: SimSetup): boolean {
-  return setup.kind === "kdv" || setup.kind === "sine-gordon" || setup.kind === "fput" || (setup.kind === "linear" && setup.view === "re");
+  return (
+    setup.kind === "kdv" ||
+    setup.kind === "sine-gordon" ||
+    setup.kind === "klein-gordon" ||
+    setup.kind === "fput" ||
+    (setup.kind === "linear" && setup.view === "re")
+  );
 }
 
 /** 画面に出す場の名前（実数の場として描くときの縦軸・凡例。複素数の場では "u"） */
 export function fieldLabel(setup: SimSetup): string {
   if (setup.kind === "fput") return setup.view === "modes" ? "Eₖ/ΣE" : "x";
+  if (setup.kind === "klein-gordon") return setup.displayScale?.label ?? "u";
   return setup.kind === "linear" && setup.view === "re" ? "Re u" : "u";
+}
+
+/** 表示の倍率（KleinGordonSetup の displayScale。無ければ 1） */
+export function displayFactor(setup: SimSetup, t: number): number {
+  return setup.kind === "klein-gordon" && setup.displayScale ? setup.displayScale.factor(t) : 1;
+}
+
+/** 画面に出す場（表示の倍率を掛けたもの。倍率が 1 ならそのまま返す） */
+export function displayField(setup: SimSetup, u: ComplexField, t: number): ComplexField {
+  const f = displayFactor(setup, t);
+  if (f === 1) return u;
+  return { re: u.re.map((v) => v * f), im: u.im.map((v) => v * f) };
+}
+
+/** 破線で重ねる比較の解の名前と CSV の列の名前（厳密解なら undefined。KleinGordonSetup の linearReference では「線形の解」） */
+export function referenceInfo(setup: SimSetup): { label: string; column: string } | undefined {
+  return setup.kind === "klein-gordon" && setup.linearReference ? { label: "線形の解（λ = 0）", column: "linear" } : undefined;
 }
 
 /** 横軸の名前（FPUT 格子では格子の番号 j かモードの番号 k、ほかは x） */
@@ -348,11 +408,13 @@ export function axisLabel(setup: SimSetup): string {
 /** CSV に書き出すときの、実数の場の列の名前 */
 export function fieldColumn(setup: SimSetup): string {
   if (setup.kind === "fput") return setup.view === "modes" ? "energy_fraction" : "displacement";
+  if (setup.kind === "klein-gordon") return setup.displayScale?.column ?? "u";
   return setup.kind === "linear" && setup.view === "re" ? "re_u" : "u";
 }
 
-/** 厳密解を持つ設定か */
+/** 破線で重ねる解（厳密解、または KleinGordonSetup の線形の解）を持つ設定か */
 export function hasExactSolution(setup: SimSetup): boolean {
+  if (setup.kind === "klein-gordon") return setup.linearReference === true;
   return setup.kind !== "fput" && setup.exact !== undefined;
 }
 
@@ -381,10 +443,15 @@ export function createSolver(setup: SchrodingerSetup): SchrodingerSplitStep;
 export function createSolver(setup: KdvSetup): KdvSolver;
 export function createSolver(setup: LinearSetup): LinearDispersive;
 export function createSolver(setup: SineGordonSetup): SineGordonSolver;
+export function createSolver(setup: KleinGordonSetup): CubicKleinGordon;
 export function createSolver(setup: Schrodinger2DSetup): CubicNLS2D;
 export function createSolver(setup: FputSetup): FputSolver;
-export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver | CubicNLS2D | FputSolver;
-export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver | CubicNLS2D | FputSolver {
+export function createSolver(
+  setup: SimSetup,
+): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver | CubicKleinGordon | CubicNLS2D | FputSolver;
+export function createSolver(
+  setup: SimSetup,
+): SchrodingerSplitStep | KdvSolver | LinearDispersive | SineGordonSolver | CubicKleinGordon | CubicNLS2D | FputSolver {
   if (setup.kind === "fput") {
     const N = setup.grid.n;
     if (setup.grid.length !== N || setup.grid.xMin !== 0) throw new Error("FPUT 格子の grid は makeGrid(N, N, 0) にする");
@@ -413,6 +480,12 @@ export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver 
     solver.setState(u, ut, startTime(setup));
     return solver;
   }
+  if (setup.kind === "klein-gordon") {
+    const solver = new CubicKleinGordon(setup.grid, setup.dt, setup.lambda);
+    const [u, ut] = sampleInitialPair(setup.grid, setup.initial);
+    solver.setState(u, ut, 0);
+    return solver;
+  }
   if (setup.kind === "kdv") {
     const solver = new KdvSolver(setup.grid, setup.dt, { dealias: setup.dealias });
     solver.setState(sampleReal(setup.grid, setup.initial), startTime(setup));
@@ -428,6 +501,15 @@ export function createSolver(setup: SimSetup): SchrodingerSplitStep | KdvSolver 
   return solver;
 }
 
+/** 初期値 x ↦ [u, u_t] を格子点で標本化する */
+export function sampleInitialPair(grid: Grid1D, f: (x: number) => readonly [number, number]): [Float64Array, Float64Array] {
+  const x = gridPoints(grid);
+  const u = new Float64Array(grid.n);
+  const ut = new Float64Array(grid.n);
+  for (let j = 0; j < grid.n; j++) [u[j], ut[j]] = f(x[j]!);
+  return [u, ut];
+}
+
 /** 実数値の関数を格子点で標本化する */
 export function sampleReal(grid: Grid1D, f: (x: number) => number): Float64Array {
   return gridPoints(grid).map(f);
@@ -435,7 +517,8 @@ export function sampleReal(grid: Grid1D, f: (x: number) => number): Float64Array
 
 /** 厳密解を時刻 t で標本化する（厳密解が無ければ undefined。実数値の方程式では虚部を 0 にする） */
 export function sampleExact(setup: SimSetup, t: number): ComplexField | undefined {
-  if (setup.kind === "fput") return undefined;
+  // 非線形 Klein–Gordon には厳密解を持たせない（線形の解の破線は Worker が FreeKleinGordon で求める）
+  if (setup.kind === "fput" || setup.kind === "klein-gordon") return undefined;
   if (setup.kind === "kdv" || setup.kind === "sine-gordon") {
     const exact = setup.exact;
     if (!exact) return undefined;

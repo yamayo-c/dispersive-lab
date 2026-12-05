@@ -23,6 +23,8 @@ export type WorkerResponse =
       /** 横軸の表示範囲（省略時は区間全体） */
       xRange?: readonly [number, number];
       hasExact: boolean;
+      /** 破線で重ねるのが厳密解でなく比較の解（線形の解など）のときの、名前と CSV の列の名前（src/lib/simulation.ts の referenceInfo） */
+      reference?: { label: string; column: string };
       /** 実数値の方程式（KdV など）と、Re u を実数の場として描く設定なら true。その場そのものを描き、Re/Im/|u| の切り替えを出さない */
       real: boolean;
       /** 実数の場として描くときの名前（"u" か "Re u"） */

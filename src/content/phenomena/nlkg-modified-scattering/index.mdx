@@ -1,0 +1,146 @@
+---
+title: "立方 NLKG の小さい解: 1/√t で減り、位相は log t でずれる"
+summary: u_tt − u_xx + u = λu³ の小さい初期値の解は、線形の Klein–Gordon 方程式と同じ 1/√t の速さで減っていくのに、線形の解には近づかない。振動の位相が log t に比例してずれ続けるからで（修正散乱）、ずれの向きは λ の符号で決まる。x = 0 で測ったずれの傾きを、理論値 −(3λ/8)|B|² と比べる。
+equation: u_{tt} - u_{xx} + u = \lambda u^3, \qquad x \in \mathbb{R}/1024\mathbb{Z}
+published: 2026-12-06
+equations: [nlkg]
+tags: [dispersion, scattering]
+level: 3
+requires: [dispersion-relation, sine-gordon-kinks]
+verification:
+  - kind: exact
+    description: 既定（ε = 0.7）で、x = 0 の位相のずれ arg(B_λ/B₀) を t ∈ [100, 400] で log t に当てはめた傾きが、理論値 −(3λ/8)|B_λ|² と 2% 以内（λ = +1 で −0.19625 と −0.19643、λ = −1 で 0.17695 と 0.17718。相対誤差 0.092%・0.128%）。範囲の四隅 ε = 0.2, 0.8、λ = ±1 でも 2% 以内（実測 0.069%・0.074%・0.136%・0.154%）。
+  - kind: exact
+    description: t ∈ [100, 400] で |B_λ(t)| = √t·|u − i u_t| の変動が 2% 未満（ε = 0.2, 0.7, 0.8、λ = ±1 で実測 0.82% 以下）。振幅は線形と同じく t^{−1/2} で減る。
+  - kind: exact
+    description: λ = 0 では、ページの格子と刻みで計算した解が線形 Klein–Gordon の厳密な解（Fourier 乗数）と t = 400 で 1e-10 以内で一致し（実測 1.1e-13）、|B₀(400)| = 0.69981 が停留位相の値 ε = 0.7 と 0.5% 以内（実測 0.03%）。
+  - kind: conservation
+    description: エネルギー E = ∫(u_t²/2 + u_x²/2 + u²/2 − λu⁴/4) dx の相対変化が t ≤ 400 のすべての時刻で 1e-4 未満（ε = 0.7, 0.8、λ = ±1 で実測 1.5e-5 以下）。
+  - kind: convergence
+    description: 時間刻み 0.2 → 0.1 → 0.05 で、x = 0 の u(t, 0) の履歴の差が 8.7e-5 → 5.8e-6（比 14.8。閾値は 1/10 以下）。時間刻みを半分（0.05）、格子点を半分（N = 2048）にしても位相の傾きは 6.3e-6 以下しか変わらず（閾値 1e-3）、理論値と 2% 以内。区間を半分（L = 512）にしても u(t, 0) は 2.9e-13 しか変わらない（閾値 1e-8。回り込んだ波は届いていない）。
+---
+
+import NlkgPhasePlot from "../../../components/NlkgPhasePlot.astro";
+
+## 何が起きているか
+
+### 線形の Klein–Gordon 方程式の解は 1/√t で減る
+
+線形の Klein–Gordon 方程式
+
+$$
+u_{tt} - u_{xx} + u = 0
+$$
+
+に平面波 $e^{i(kx - \omega t)}$ を入れると、分散関係 $\omega(k) = \sqrt{1 + k^2}$ が出ます（前提のページ「分散関係」）。群速度 $\omega'(k) = k/\sqrt{1 + k^2}$ は光速 1 より遅く、波数ごとに違うので、局在した初期値は広がりながら低くなっていきます。
+
+このページの初期値 $u(x, 0) = \varepsilon e^{-x^2/2}$、$u_t(x, 0) = 0$ では、解は Fourier 変換で
+
+$$
+u(x, t) = \frac{1}{2\pi}\int_{\mathbb{R}} \varepsilon\sqrt{2\pi}\,e^{-k^2/2}\cos\big(\omega(k)\,t\big)\,e^{ikx}\,dk
+$$
+
+と書けます。$x = 0$ では、$t$ が大きいとき位相 $\omega(k)\,t$ が止まる $k = 0$ の近くだけが効き（停留位相）、$\omega(0) = 1$、$\omega''(0) = 1$ から
+
+$$
+u(0, t) \approx \frac{\varepsilon}{\sqrt t}\cos\Big(t + \frac{\pi}{4}\Big)
+$$
+
+になります。振動は振動数 1 で続き、振れ幅は $\varepsilon/\sqrt t$ で減ります。$x \ne 0$ でも、光円錐の内側 $|x| \lt t$ では $\rho = \sqrt{t^2 - x^2}$ を使って
+
+$$
+u(x, t) \approx \rho^{-1/2}\, A(x/\rho)\cos\big(\rho + \theta(x/\rho)\big)
+$$
+
+の形になることが知られています（Lindblad–Soffer の論文の式 (1.2) とそこに挙げられた文献）。振幅 $A$ と位相のずれ $\theta$ は初期値で決まる関数で、時間がたつと変わりません。
+
+### 非線形の項を入れると、位相だけがずれていく
+
+このページの方程式は、これに 3 次の項を足したもの
+
+$$
+u_{tt} - u_{xx} + u = \lambda u^3
+$$
+
+です（$u$ は実数値）。$\lambda = +1$ では振幅が大きいほど復元力 $u - \lambda u^3$ が弱まり、$\lambda = -1$ では強まります。エネルギー
+
+$$
+E = \int \Big(\frac12 u_t^2 + \frac12 u_x^2 + \frac12 u^2 - \frac{\lambda}{4} u^4\Big)\,dx
+$$
+
+は時間によりません。
+
+1 次元の立方の項は、ちょうど境目の強さです。解が $1/\sqrt t$ で減ると、$\lambda u^3$ は $u$ に比べて $u^2 \sim 1/t$ の大きさになり、その時間積分 $\int dt/t$ が対数でぎりぎり発散します（Lindblad–Soffer は long range critical と呼んでいます）。Delort は、小さい初期値の解が時間大域的に存在し、線形の解の位相を $\log \rho$ で補正した形の漸近形をもつことを示しました（Lindblad–Soffer の論文の序文による）。逆に Lindblad–Soffer は、その形の漸近形を先に与えると、それに近づく解があることを示していて、その定理 1.1 の式 (1.4) に位相の補正が書かれています。このページの規約（論文の $\beta$ は $-\lambda$）に直すと
+
+$$
+u(x, t) \approx \rho^{-1/2}\, A(x/\rho)\cos\Big(\rho - \frac{3\lambda}{8}A(x/\rho)^2\log\rho + \theta(x/\rho)\Big)
+$$
+
+です。振幅の減り方 $\rho^{-1/2}$ は線形と同じで、位相だけが $\log \rho$ に比例してずれていきます。
+
+この係数 $3\lambda/8$ は、次のようにして確かめられます。$w = \rho^{1/2}u$ とおいて双曲座標 $t = \rho\cosh y$、$x = \rho\sinh y$ に移ると、方程式は
+
+$$
+w_{\rho\rho} + w = \frac{\lambda}{\rho}\,w^3 + O(\rho^{-2})
+$$
+
+になります。$w = \mathrm{Re}\,[B e^{i\rho}]$（$B$ はゆっくり変わる複素数）とおくと、$w^3$ のうち $e^{\pm i\rho}$ で振動する部分は $\mathrm{Re}\,[\tfrac34|B|^2 B e^{i\rho}]$ で、これだけを残すと
+
+$$
+i\,\frac{dB}{d\rho} = \frac{3\lambda}{8}\,\frac{|B|^2 B}{\rho}
+$$
+
+です。したがって $|B|$ は一定で、$\arg B = -\tfrac{3\lambda}{8}|B|^2\log\rho + \text{定数}$ になります。振幅 $a$ の振動 $u'' + u = \lambda u^3$（Duffing 振動子）の振動数が $1 - \tfrac{3\lambda}{8}a^2$ になることに、$a = |B|/\sqrt\rho$ を入れて時間で積分したもの、と読むこともできます。$\int d\rho/\rho$ が発散するので、位相のずれはいくらでも大きくなります。
+
+線形の解では位相のずれ $\theta$ が時間によらないので、漸近形を比べると、$\log\rho$ でずれ続ける非線形の解はどの線形の解にも近づかないことが分かります。位相を補正した線形の解には近づくので、これを **修正散乱**（modified scattering）といいます。
+
+### x = 0 で位相のずれを測る
+
+$x = 0$ では $\rho = t$ なので、漸近形は $u(0, t) \approx t^{-1/2}\,\mathrm{Re}\,[B e^{it}]$ です。$u_t(0, t) \approx -t^{-1/2}\,\mathrm{Im}\,[B e^{it}]$ と合わせて、複素振幅を
+
+$$
+B(t) = \sqrt t\,\big(u(0, t) - i\,u_t(0, t)\big)\,e^{-it}
+$$
+
+で測ります（漸近形からのずれは $O(1/t)$）。同じ初期値の線形の解の複素振幅を $B_0$（$|B_0| \to \varepsilon$）とすると、理論は
+
+$$
+\frac{d}{d\log t}\arg\frac{B_\lambda(t)}{B_0(t)} = -\frac{3\lambda}{8}\,|B_\lambda|^2
+$$
+
+を予言します。下の図は、ページの既定の初期値（$\varepsilon = 0.7$）で $\lambda = \pm 1$ を計算し、この位相のずれを $\log t$ に対して描いたものです。
+
+<NlkgPhasePlot />
+
+- $t \ge 100$ では、どちらも直線に乗り、傾きは理論値と 0.1% ほどで一致します（検証欄）。$\lambda = +1$ では位相が遅れ、$\lambda = -1$ では進みます。
+- 理論値の $|B_\lambda|^2$ には $\varepsilon^2$ ではなく、当てはめの区間で測った値の平均を使っています。$\varepsilon = 0.7$ では、はじめのうちの非線形の効果で $|B_\lambda|$ が $\varepsilon$ と少し違う値に落ち着き（$\lambda = +1$ で $|B|^2 = 0.524$、$\lambda = -1$ で $0.473$。$\varepsilon^2 = 0.49$）、$\varepsilon^2$ を使うと傾きの理論値が数 % ずれます。
+- 同じ区間で $|B_\lambda(t)|$ はほとんど変わりません（変動 1% 未満）。振幅が線形と同じ $t^{-1/2}$ で減っていることの確認です。
+- 位相のずれの速さは振幅の 2 乗に比例するので、$\varepsilon$ を半分にすると 1/4 ほどになります。
+
+### ベンチで見えるもの
+
+ページの上のベンチの縦軸は、既定で $\sqrt{\langle t\rangle}\,u$（$\langle t\rangle = \sqrt{1 + t^2}$）です。解は $t^{-1/2}$ で減るので、$u$ のままでは後の時刻の形が見えません。$\sqrt{\langle t\rangle}$ を掛けると、減衰を打ち消した形が同じ大きさで見えます（「縦軸」で $u$ に戻せます）。横軸は $|x| \le 200$ を出しています。
+
+- 実線が非線形の解、破線が同じ初期値の線形の解（$\lambda = 0$）です。$t = 0$ では重なっていますが、時間がたつにつれて $x = 0$ の近くで実線の山が破線からずれていきます。$\lambda = +1$ では実線の振動が遅れ、$\lambda = -1$ では進みます。$t = 400$ での $x = 0$ の位相のずれは、$\lambda = +1$ で約 $-1.23$、$\lambda = -1$ で約 $+1.14$ rad です。
+- 時空図の明るさは $|\sqrt{\langle t\rangle}\,u|$ です。縞は位相 $\rho = \sqrt{t^2 - x^2}$ がほぼ一定の線、つまり双曲線に沿って並びます。
+- $\lambda = 0$ にすると、線形の Klein–Gordon 方程式そのものになります（破線は出ません）。
+
+## 計算の方法
+
+状態は $u$ と $u_t$ の 2 本の実数の配列で、方程式を
+
+$$
+u_{tt} = (u_{xx} - u) + \lambda u^3
+$$
+
+と 2 つに分けて交互に進めます。前半は線形の Klein–Gordon 方程式で、Fourier 空間では波数 $k$ ごとに振動数 $\omega_k = \sqrt{1 + k^2}$ の単振動なので厳密に進められます。後半は各点で $u$ を変えずに $u_t$ を $h\lambda u^3$ だけ増やします。前提のページ「sine-Gordon のキンク衝突とブリーザー」と同じ分割で、Strang 分割を Yoshida の係数で 4 次に合成しています（違うのは後半の項だけ）。
+
+- solver の検証として、空間に一様な解（Duffing 振動子の解。$\lambda \lt 0$ で Jacobi の楕円関数 $\mathrm{cn}$、$\lambda \gt 0$ で $\mathrm{sn}$）を Lorentz 変換で走らせた厳密解 $u = U(\gamma(t - vx))$ と比べ、時間刻みを半分にすると誤差が 1/16 ほどになることを確かめています。
+- 区間の長さ $L = 1024$、格子点 $N = 4096$、時間刻み $\Delta t = 0.1$ で、$t = 400$ まで計算します。波は光速 1 より遅いので、周期境界で回り込んだ波が表示の範囲 $|x| \le 200$ や $x = 0$ に届くには $1024 - 200 = 824$ 以上進む必要があり、$t \le 400$ では届きません（区間を半分にしても $x = 0$ の値が丸め誤差の範囲で同じことを確かめた）。
+- 破線の線形の解は、初期値の Fourier 係数に $\cos(\omega_k t)$ を掛けて各時刻に厳密に求めています。$B_0$ も同じです。
+- $B(t)$ の取り出しには $O(1/t)$ の誤差があるので、傾きの当てはめは $t \ge 100$ からにしています。
+
+## 参考文献
+
+- J.-M. Delort, Existence globale et comportement asymptotique pour l'équation de Klein–Gordon quasi linéaire à données petites en dimension 1, *Annales Scientifiques de l'École Normale Supérieure* **34** (2001) 1–61. doi:10.1016/S0012-9593(00)01059-4
+- H. Lindblad, A. Soffer, A remark on long range scattering for the nonlinear Klein–Gordon equation, *Journal of Hyperbolic Differential Equations* **2** (2005) 77–89. doi:10.1142/S0219891605000385（arXiv:math/0403232。漸近形は v2 の式 (1.2)・(1.4) を参照した。論文の方程式は $\square v + v = -\beta v^3$ で、$\beta = -\lambda$）

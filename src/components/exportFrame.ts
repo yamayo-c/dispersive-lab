@@ -28,6 +28,8 @@ export interface CsvMeta {
   real: boolean;
   /** 実数の場の列の名前（省略時は u。Re u を描く設定では re_u） */
   fieldColumn?: string;
+  /** 実数の場の破線の列の名前（省略時は exact_ + fieldColumn。比較の解を重ねる設定では linear_u など） */
+  exactColumn?: string;
   /** 横軸の列の名前（省略時は x） */
   xColumn?: string;
   /** 先頭の # 行に添える注記（履歴から取り出したコマなど） */
@@ -54,7 +56,7 @@ export function frameCsv(frame: Pick<Frame, "t" | "re" | "im" | "exactRe" | "exa
   const hasExact = frame.exactRe !== undefined;
   if (meta.real) {
     const col = meta.fieldColumn ?? "u";
-    lines.push([meta.xColumn ?? "x", col, ...(hasExact ? [`exact_${col}`] : [])].join(","));
+    lines.push([meta.xColumn ?? "x", col, ...(hasExact ? [meta.exactColumn ?? `exact_${col}`] : [])].join(","));
     for (let j = 0; j < x.length; j++) {
       const row = [num(x[j]!), num(frame.re[j]!)];
       if (hasExact) row.push(num(frame.exactRe![j]!));

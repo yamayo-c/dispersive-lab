@@ -85,6 +85,10 @@ export const TAGS = {
     label: "爆発",
     description: "有限時間でノルムが発散する（または自己集中する）解。",
   },
+  scattering: {
+    label: "散乱",
+    description: "解が時間とともに線形の解（または位相を補正した線形の解。修正散乱）に近づく振る舞いと、それが起きる条件。",
+  },
   recurrence: {
     label: "再帰",
     description: "エネルギーが散らばらずに初期状態の近くへ戻る現象（FPU 再帰など）。",

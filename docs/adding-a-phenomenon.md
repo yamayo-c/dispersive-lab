@@ -31,6 +31,7 @@ src/content/phenomena/<slug>/
   - KdV 方程式 `u_t + 6uu_x + u_xxx = 0`（実数値）は `kind: "kdv"` にする（`equation` は無く、`initial`・`exact` は実数を返す）。`tStart` で計算を始める時刻を、`markers` でグラフに重ねる縦線の印を指定できる。見本は `src/content/phenomena/kdv-two-soliton/`。
   - 分散関係 ω(k) だけで決まる線形の方程式（平面波 e^{i(kx − ωt)} が解になるもの。Airy `u_t + u_xxx = 0` の ω = −k³、Klein–Gordon の正の枝 ω = √(1 + k²) など）は `kind: "linear"` にして `omega: (k) => …` を渡す（`equation` は無い。src/solvers/linear.ts が各 Fourier 係数に e^{−iω(k)t} を掛ける）。`view: "re"` で実部 Re u を実数の場として描き（時空図・サムネイルも Re u）、`showRe: true` で線グラフに最初から Re u を出す。見本は `src/content/phenomena/dispersion-relation/`。
   - sine-Gordon 方程式 `u_tt − u_xx + sin u = 0`（実数値）は `kind: "sine-gordon"` にする（`initial(x)` は `[u, u_t]`、`exact` は u だけを返す）。キンクのように端から端まで u が 2π の整数倍だけ増える解は、その倍数を `winding` に書く（solver が直線を引いた周期関数で計算する）。`tStart` と `markers` は KdV と同じ。時空図と線グラフの塗りの明るさは |u|（u が負の側にも振れるため）。見本は `src/content/phenomena/sine-gordon-kinks/`。
+  - 立方の非線形 Klein–Gordon 方程式 `u_tt − u_xx + u = λu³`（実数値）は `kind: "klein-gordon"` にして `lambda` を渡す（`initial(x)` は `[u, u_t]`。solver は src/solvers/kleinGordon.ts の CubicKleinGordon で、sine-Gordon と同じ分割法）。`linearReference: true` で同じ初期値の線形 Klein–Gordon の解（厳密解ではないので「線形の解」と表示し、誤差は出さない）を破線で重ね、`displayScale` で表示だけに倍率（√⟨t⟩ など。減衰する解の形を後の時刻まで見せる）を掛ける。見本は `src/content/phenomena/nlkg-modified-scattering/`。
   - `dt`、`stepsPerFrame`（描画 1 回で進めるステップ数）、`tEnd`（dt の整数倍）。
   - `initial(x)`: 初期値 `[Re, Im]`。
   - `exact(x, t)`（任意）: 厳密解。あればグラフに破線で重ね、誤差を画面に出す。

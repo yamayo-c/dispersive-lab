@@ -1,16 +1,19 @@
 /// <reference lib="webworker" />
-import { kdvEnergy, kdvIntegral, kdvL2, mass, relativeDrift, schrodingerEnergy, sineGordonEnergy } from "../lib/conserved";
+import { kdvEnergy, kdvIntegral, kdvL2, kleinGordonEnergy, mass, relativeDrift, schrodingerEnergy, sineGordonEnergy } from "../lib/conserved";
 import { relativeL2Error, supDistance } from "../lib/norms";
 import {
   advance,
   axisLabel,
   createSolver,
+  displayField,
   fieldColumn,
   fieldLabel,
   hasExactSolution,
   reachedStop,
   isRealView,
+  referenceInfo,
   sampleExact,
+  sampleInitialPair,
   totalSteps,
   viewRange,
   type SimSetup,
@@ -18,6 +21,7 @@ import {
 } from "../lib/simulation";
 import { FFT } from "../solvers/fft";
 import type { SineGordonSolver } from "../solvers/sineGordon";
+import { FreeKleinGordon, type CubicKleinGordon } from "../solvers/kleinGordon";
 import type { CubicNLS2D } from "../solvers/nls2d";
 import type { FputSolver } from "../solvers/fput";
 import { absBrightness } from "../viz/runSpacetime";
@@ -42,6 +46,8 @@ interface State {
   stepsTotal: number;
   /** 打ち切りの高さ（stopAt）に達して止めたか */
   stopped: boolean;
+  /** 破線で重ねる線形の解（KleinGordonSetup の linearReference） */
+  reference?: FreeKleinGordon;
 }
 
 let state: State | undefined;
@@ -74,6 +80,16 @@ function quantitiesFor(setup: SimSetup, solver: SimSolver): Quantity[] {
       {
         label: "エネルギー E の相対変化",
         compute: (u) => sineGordonEnergy(setup.grid, u.re, sg.velocity(), setup.winding ?? 0, fft),
+      },
+    ];
+  }
+  if (setup.kind === "klein-gordon") {
+    // エネルギーには u_t も要るので、solver から直接読む（snapshot は u だけ）
+    const kg = solver as CubicKleinGordon;
+    return [
+      {
+        label: "エネルギー E の相対変化",
+        compute: (u) => kleinGordonEnergy(setup.grid, u.re, kg.velocity(), setup.lambda, fft),
       },
     ];
   }
@@ -110,7 +126,9 @@ function post(msg: WorkerResponse): void {
 function makeFrame(s: State): Frame {
   const { setup, solver } = s;
   const u = solver.snapshot();
-  const exact = sampleExact(setup, solver.t);
+  const exact = s.reference
+    ? { re: s.reference.values(solver.t), im: new Float64Array(setup.grid.n) }
+    : sampleExact(setup, solver.t);
   const stats = s.quantities.map((q, i) => {
     const v = q.compute(u);
     const v0 = s.initialValues[i]!;
@@ -121,7 +139,7 @@ function makeFrame(s: State): Frame {
   if (exact && setup.kind === "nls2d") {
     const ex = setup.exact!;
     stats.push({ label: "厳密解との相対 L² 誤差（2 次元）", value: formatSci((solver as CubicNLS2D).relativeErrorTo((x, y) => ex(x, y, solver.t))) });
-  } else if (exact) {
+  } else if (exact && !s.reference) {
     // sine-Gordon のブリーザーは u ≡ 0 になる時刻があり、相対誤差は割る数が 0 に近づくので、最大誤差（絶対値）を出す
     if (setup.kind === "sine-gordon") stats.push({ label: "厳密解との最大誤差", value: formatSci(supDistance(u, exact)) });
     else stats.push({ label: "厳密解との相対 L² 誤差", value: formatSci(relativeL2Error(setup.grid, u, exact)) });
@@ -136,12 +154,15 @@ function makeFrame(s: State): Frame {
   if (s.stopped && (setup.kind === "schrodinger" || setup.kind === "nls2d")) {
     markers.push({ x: peakPosition(setup.grid, u), label: `max|u| ≥ ${setup.stopAt} で打ち切り（この先は格子で解けない）` });
   }
+  // 表示の倍率（displayScale）は、保存量と誤差を計算したあとに掛ける
+  const shownU = displayField(setup, u, solver.t);
+  const shownExact = exact && displayField(setup, exact, solver.t);
   return {
     t: solver.t,
-    re: u.re,
-    im: u.im,
-    exactRe: exact?.re,
-    exactIm: exact?.im,
+    re: shownU.re,
+    im: shownU.im,
+    exactRe: shownExact?.re,
+    exactIm: shownExact?.im,
     stats,
     markers: markers.length > 0 ? markers : undefined,
     done: s.stopped || s.stepsDone >= s.stepsTotal,
@@ -205,7 +226,7 @@ function autoRange(setup: SimSetup): readonly [number, number] {
       m = Math.max(m, Math.abs(setup.initial(Math.round(xi))[0]));
     } else if (setup.kind === "kdv") {
       m = Math.max(m, Math.abs(setup.initial(xi)));
-    } else if (setup.kind === "sine-gordon") {
+    } else if (setup.kind === "sine-gordon" || setup.kind === "klein-gordon") {
       m = Math.max(m, Math.abs(setup.initial(xi)[0]));
     } else if (setup.kind === "nls2d") {
       const [a, b] = setup.initial(xi, 0);
@@ -237,6 +258,10 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
         stepsTotal: totalSteps(setup),
         stopped: reachedStop(setup, solver),
       };
+      if (setup.kind === "klein-gordon" && setup.linearReference) {
+        const [first, firstVelocity] = sampleInitialPair(setup.grid, setup.initial);
+        state.reference = new FreeKleinGordon(setup.grid, first, firstVelocity);
+      }
       post({
         type: "ready",
         requestId: req.requestId,
@@ -247,6 +272,7 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
         yRange: autoRange(setup),
         xRange: viewRange(setup),
         hasExact: hasExactSolution(setup),
+        reference: referenceInfo(setup),
         real: isRealView(setup),
         fieldLabel: fieldLabel(setup),
         xLabel: axisLabel(setup),

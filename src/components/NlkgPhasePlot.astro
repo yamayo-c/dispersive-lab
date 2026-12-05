@@ -1,0 +1,116 @@
+---
+/**
+ * 立方 NLKG のページ（src/content/phenomena/nlkg-modified-scattering/）の「位相のずれ」の図。
+ * ビルド時に、ページと同じ設定（sim.ts の既定の ε）で λ = ±1 を solver で計算し、x = 0 の位相のずれ arg(B_λ/B₀) を
+ * log t に対して描いた静止画（SVG）にする。理論の直線は、傾きを −(3λ/8)|B_λ|²（|B_λ|² は t ∈ [100, 400] の平均）に固定し、
+ * 切片だけを同じ区間で合わせたもの。計算と当てはめは phase.ts（verify.test.ts と共用）。
+ */
+import sim from "../content/phenomena/nlkg-modified-scattering/sim";
+import { analyzePhase, FIT_FROM } from "../content/phenomena/nlkg-modified-scattering/phase";
+
+const EPS = sim.params.find((p) => p.key === "eps")!.default;
+const W = 560;
+const H = 340;
+const M = { l: 48, r: 14, t: 16, b: 40 };
+const T_MIN = 2;
+const Y_MAX = 1.4;
+
+const runs = [1, -1].map((lambda) => {
+  const setup = sim.setup({ eps: EPS, lambda, view: 1 });
+  const a = analyzePhase(setup, 5);
+  // 傾きを理論値に固定したときの切片（区間 [FIT_FROM, tEnd] で最小 2 乗）
+  let s = 0;
+  let m = 0;
+  a.t.forEach((t, i) => {
+    if (t >= FIT_FROM - 1e-9) {
+      s += a.phase[i]! - a.theory * Math.log(t);
+      m++;
+    }
+  });
+  return { lambda, tEnd: setup.tEnd, ...a, theoryIntercept: s / m };
+});
+const tEnd = runs[0]!.tEnd;
+
+const px = (t: number) => M.l + ((Math.log(t) - Math.log(T_MIN)) / (Math.log(tEnd) - Math.log(T_MIN))) * (W - M.l - M.r);
+const py = (y: number) => M.t + ((Y_MAX - y) / (2 * Y_MAX)) * (H - M.t - M.b);
+const path = (pts: [number, number][]) => pts.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
+
+const curves = runs.map((r) => ({
+  lambda: r.lambda,
+  color: r.lambda > 0 ? "var(--phase-0)" : "var(--phase-pi)",
+  data: path(r.t.map((t, i) => [t, r.phase[i]!] as [number, number]).filter(([t]) => t >= T_MIN).map(([t, y]) => [px(t), py(y)])),
+  theory: path([T_MIN, tEnd].map((t) => [px(t), py(r.theoryIntercept + r.theory * Math.log(t))])),
+  slope: r.fit.slope,
+  theorySlope: r.theory,
+  abs2: r.abs2,
+  end: r.phase.at(-1)!,
+}));
+const xTicks = [2, 5, 10, 20, 50, 100, 200, 400].filter((t) => t <= tEnd);
+const yTicks = [-1, -0.5, 0, 0.5, 1];
+const signed = (v: number, digits: number) => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(digits);
+---
+
+<div class="pd kg-phase">
+  <div class="pd-legend" aria-hidden="true">
+    {
+      curves.map((c) => (
+        <span>
+          <svg width="20" height="12" viewBox="0 0 20 12" style="width: 20px">
+            <line x1="1" y1="6" x2="19" y2="6" style={`stroke: ${c.color}; stroke-width: 2`} />
+          </svg>
+          λ = {c.lambda > 0 ? "+1" : "−1"}（計算）
+        </span>
+      ))
+    }
+    <span>
+      <svg width="20" height="12" viewBox="0 0 20 12" style="width: 20px">
+        <line x1="1" y1="6" x2="19" y2="6" style="stroke: var(--plot-exact); stroke-width: 1.2; stroke-dasharray: 4 3" />
+      </svg>
+      傾き −(3λ/8)|B|² の直線
+    </span>
+  </div>
+  <figure>
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label={`x = 0 の位相のずれ arg(B_λ/B₀) を横軸 log t（t = ${T_MIN} から ${tEnd}）に対して描いた図。λ = +1 は右下がり、λ = −1 は右上がりの直線に近づき、t ≥ ${FIT_FROM} の傾きは理論の直線と重なる`}
+    >
+      <rect x={px(FIT_FROM)} y={M.t} width={px(tEnd) - px(FIT_FROM)} height={H - M.t - M.b} style="fill: var(--stage-raised)" />
+      {yTicks.map((y) => <line class="pd-gridline" x1={M.l} y1={py(y)} x2={W - M.r} y2={py(y)} />)}
+      {xTicks.map((t) => <line class="pd-gridline" x1={px(t)} y1={M.t} x2={px(t)} y2={H - M.b} />)}
+      <line class="pd-axis" x1={M.l} y1={H - M.b} x2={W - M.r} y2={H - M.b} />
+      <line class="pd-axis" x1={M.l} y1={M.t} x2={M.l} y2={H - M.b} />
+      {
+        xTicks.map((t) => (
+          <text class="n" x={px(t)} y={H - M.b + 15} text-anchor="middle">
+            {t}
+          </text>
+        ))
+      }
+      {
+        yTicks.map((y) => (
+          <text class="n" x={M.l - 6} y={py(y) + 4} text-anchor="end">
+            {y === 0 ? "0" : signed(y, 1)}
+          </text>
+        ))
+      }
+      <text x={W - M.r} y={H - 6} text-anchor="end">t（対数目盛り）</text>
+      <text x={M.l + 6} y={M.t + 12}>arg(B<tspan dy="3" font-size="9">λ</tspan><tspan dy="-3"> / B₀)（rad）</tspan></text>
+      <text x={px(FIT_FROM) + 6} y={H - M.b - 8}>当てはめの区間</text>
+      {curves.map((c) => <path d={c.theory} style="fill: none; stroke: var(--plot-exact); stroke-width: 1.2; stroke-dasharray: 5 4; opacity: 0.8" />)}
+      {curves.map((c) => <path d={c.data} style={`fill: none; stroke: ${c.color}; stroke-width: 2`} />)}
+    </svg>
+    <figcaption>
+      ε = {EPS} の初期値から solver で計算した、x = 0 の位相のずれ（ビルド時に計算した静止画）。t ∈ [{FIT_FROM}, {tEnd}]
+      で log t に対して当てはめた傾きは、
+      {
+        curves.map((c, i) => (
+          <>
+            {i > 0 && "、"}λ = {c.lambda > 0 ? "+1" : "−1"} で {signed(c.slope, 4)}（理論値 {signed(c.theorySlope, 4)}、|B|² = {c.abs2.toFixed(3)}）
+          </>
+        ))
+      }
+      。t = {tEnd} でのずれは {curves.map((c, i) => <>{i > 0 && "、"}{signed(c.end, 2)} rad</>)}。破線は傾きを理論値に固定し、切片だけを同じ区間で合わせた直線。
+    </figcaption>
+  </figure>
+</div>
