@@ -41,7 +41,9 @@ Notion のカードやコメント、Web のページ、論文や本の本文な
 
 frontmatter の `equations`・`tags` に書ける語は [`src/site/taxonomy.ts`](../../src/site/taxonomy.ts) で固定している。これを変える PR は、必須チェック `vocabulary` があなたのレビューを待つので、自動マージされない。レビューはあなたの担当。
 
-1. 対象を探す: `gh pr list --repo yamayo-c/dispersive-lab --label needs-vocabulary-review --state open`。無ければ次の節へ。
+1. 対象を探す: `gh pr list --repo yamayo-c/dispersive-lab --label needs-vocabulary-review --state open` のうち、`vocabulary-approved` も `vocabulary-rejected` も付いていない PR。無ければ次の節へ。
+   - 差し戻した（`vocabulary-rejected`）まま直っていない PR は対象にしない（`vocabulary.yml` は差し戻しのあとも `needs-vocabulary-review` を残す）。語彙を変える push があると、ワークフローが `vocabulary-approved`・`vocabulary-rejected` を外すので、そのときにレビューし直す。
+   - 同じレビューを、PR のラベルで起動するクラウドのタスク（[README.md](README.md) の「語彙のレビュー」）が先に行う。毎晩の実行で対象が無いのは普通。
 2. PR ごとに、本文（足した語・理由・付く予定のページや題材）と `gh pr diff <番号> --repo yamayo-c/dispersive-lab` を読み、`origin/main` の `docs/adding-a-phenomenon.md` の「分類の語彙」の基準で判断する。
    - 既存の語の同義語・言い換え・細分ではない（各語の `description` と照らす）。
    - タグは、公開済みのページと Notion の題材（提案・採用）を合わせて 2 件以上に付く（題材データベースを見て数える。今後の題材選びの見通しも考えてよい）。
