@@ -114,4 +114,4 @@ WIF・SA・ロール・バケット・予算は gcp-infra の `projects/dispersi
 
 ## 読者が文章で実験を頼む機能（凍結中）
 
-2026-11-23 に PR #9・#10 で入れ、同日に PR #14 でサイトから外した（コードは削除）。戻すときは、PR #14 を revert し、Firebase AI Logic の API（`firebasevertexai.googleapis.com`）を有効にし、新しいブラウザ用 API キーを作って（使える API を App Check と AI Logic に、リファラーを本番と localhost に制限）`src/lib/firebaseConfig.ts` の `apiKey` を差し替える（旧キーは漏えいの検出を受けて 2026-11-23 に削除した。App Check・reCAPTCHA キー・サーバー側テンプレート `experiment-request`・テンプレート専用モード・クォータは残してある）。費用の上限（CLAUDE.md の月 $10 以内）は、戻す PR で 1 日の回数上限を決めて計算し直す。
+2026-11-23 に PR #9・#10 で入れ、同日に PR #14 でサイトから外した（コードは削除）。戻すときは、PR #14 を revert し、Firebase AI Logic の API（`firebasevertexai.googleapis.com`）を有効にし、新しいブラウザ用 API キーを作って（使える API を App Check と AI Logic に、リファラーを本番と localhost に制限）`src/lib/firebaseConfig.ts` の `apiKey` を差し替える（旧キーは漏えいの検出を受けて 2026-11-23 に削除した。App Check・reCAPTCHA キー・サーバー側テンプレート `experiment-request`・テンプレート専用モード・クォータは残してある）。API の有効化と、残してあるもの（reCAPTCHA キー・App Check・クォータ）の取り込みは、先に gcp-infra の PR で行う（凍結中は Terraform で持たないと 2026-12-06 に決めた。gcp-infra の docs/conventions.md の「凍結中の機能の残り」）。費用の上限（CLAUDE.md の月 $10 以内）は、戻す PR で 1 日の回数上限を決めて計算し直す。
